@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>What is Apex — Lesson 01 · From Beginner to Architect</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0E1A2B;
+    --ink-soft:#24364a;
+    --muted:#5B6B7C;
+    --muted-2:#8696a6;
+    --paper:#F4F6F9;
+    --surface:#FFFFFF;
+    --line:#DCE3EC;
+    --line-soft:#E9EEF4;
+    --accent:#1E5BFF;        /* electric runtime blue */
+    --accent-deep:#1442C9;
+    --accent-wash:#E9F0FF;
+    --amber:#E8821A;         /* governor / limits */
+    --amber-wash:#FDF1E2;
+    --green:#1F9D6B;         /* best practice */
+    --green-wash:#E7F6EF;
+    --red:#D7443E;           /* traps / errors */
+    --red-wash:#FBEBEA;
+    --code-bg:#0D1B2A;
+    --code-bar:#16263a;
+    --code-text:#D6E2F2;
+    --radius:14px;
+    --radius-sm:9px;
+    --maxw:1180px;
+    --shadow:0 1px 2px rgba(14,26,43,.04), 0 8px 28px rgba(14,26,43,.06);
+  }
+
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    font-size:16.5px;
+    line-height:1.68;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+  }
+
+  /* scroll progress */
+  #progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--accent),var(--amber));z-index:200;transition:width .08s linear;}
+
+  a{color:var(--accent-deep);text-decoration:none;}
+  a:hover{text-decoration:underline;}
+
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 22px;}
+
+  /* ---------- HERO ---------- */
+  .hero{
+    position:relative;overflow:hidden;
+    background:
+      radial-gradient(900px 400px at 88% -10%, rgba(30,91,255,.16), transparent 60%),
+      radial-gradient(700px 360px at 6% 110%, rgba(232,130,26,.12), transparent 60%),
+      linear-gradient(160deg,#0B1626 0%, #0E1A2B 55%, #112236 100%);
+    color:#EAF1FB;
+    border-bottom:1px solid #0a1422;
+  }
+  .hero .wrap{padding-top:30px;padding-bottom:46px;}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;font-family:'JetBrains Mono',monospace;font-size:12.5px;letter-spacing:.04em;color:#9fb4cf;}
+  .brand{display:flex;align-items:center;gap:11px;}
+  .brand .dot{width:11px;height:11px;border-radius:3px;background:var(--accent);box-shadow:0 0 0 4px rgba(30,91,255,.18);}
+  .track{color:#7e95b3;}
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:9px;margin:34px 0 14px;
+    font-family:'JetBrains Mono',monospace;font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;color:#7fd0ff;
+  }
+  .eyebrow .tag{background:rgba(30,91,255,.18);border:1px solid rgba(127,208,255,.35);padding:3px 9px;border-radius:999px;color:#bfe2ff;}
+  h1.title{
+    font-family:'Space Grotesk',sans-serif;font-weight:600;
+    font-size:clamp(2.5rem,6.4vw,4.5rem);line-height:1.02;letter-spacing:-.02em;margin:0;color:#fff;
+  }
+  h1.title .b{color:var(--accent);}
+  .thesis{font-size:clamp(1.05rem,2.3vw,1.32rem);max-width:60ch;margin:20px 0 0;color:#c6d6ea;line-height:1.55;}
+  .thesis b{color:#fff;font-weight:600;}
+  .hero-meta{display:flex;gap:26px;flex-wrap:wrap;margin-top:30px;}
+  .hm{display:flex;flex-direction:column;gap:2px;}
+  .hm .k{font-family:'JetBrains Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#7e95b3;}
+  .hm .v{font-family:'Space Grotesk',sans-serif;font-weight:500;font-size:1.05rem;color:#eaf1fb;}
+  .hero-rule{height:1px;background:linear-gradient(90deg,rgba(127,208,255,.4),transparent);margin:30px 0 0;}
+
+  /* ---------- LAYOUT GRID ---------- */
+  .layout{display:grid;grid-template-columns:262px minmax(0,1fr);gap:46px;align-items:start;}
+  .main{min-width:0;padding:48px 0 90px;}
+
+  /* sidebar TOC */
+  .toc{position:sticky;top:18px;align-self:start;padding:46px 0 40px;}
+  .toc-inner{border:1px solid var(--line);background:var(--surface);border-radius:var(--radius);padding:16px 14px;box-shadow:var(--shadow);max-height:calc(100vh - 44px);overflow:auto;}
+  .toc h4{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-2);margin:6px 8px 12px;}
+  .toc a{display:flex;gap:10px;align-items:baseline;padding:6px 8px;border-radius:7px;color:var(--ink-soft);font-size:13.4px;line-height:1.35;}
+  .toc a .num{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted-2);min-width:26px;}
+  .toc a:hover{background:var(--accent-wash);text-decoration:none;color:var(--accent-deep);}
+  .toc a.active{background:var(--accent-wash);color:var(--accent-deep);font-weight:600;}
+  .toc a.active .num{color:var(--accent);}
+
+  .mobile-toc{display:none;}
+
+  /* ---------- SECTIONS ---------- */
+  .phase{scroll-margin-top:20px;padding:14px 0 8px;border-top:1px solid var(--line);margin-top:40px;}
+  .phase:first-of-type{border-top:0;margin-top:0;}
+  .phase-head{display:flex;gap:18px;align-items:flex-start;margin-bottom:6px;}
+  .phase-num{
+    font-family:'JetBrains Mono',monospace;font-weight:700;font-size:13px;letter-spacing:.04em;
+    color:var(--accent);background:var(--accent-wash);border:1px solid #cfe0ff;
+    padding:7px 10px;border-radius:8px;white-space:nowrap;margin-top:6px;
+  }
+  .phase h2{
+    font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:clamp(1.5rem,3.4vw,2.15rem);
+    line-height:1.12;letter-spacing:-.01em;margin:0;color:var(--ink);
+  }
+  .phase .sub{color:var(--muted);font-size:14.5px;margin-top:5px;}
+
+  .main h3{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:1.28rem;letter-spacing:-.01em;color:var(--ink);margin:30px 0 10px;}
+  .main h4{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:1.06rem;color:var(--ink-soft);margin:22px 0 8px;}
+  .main p{margin:13px 0;color:var(--ink-soft);}
+  .main ul,.main ol{margin:12px 0;padding-left:22px;color:var(--ink-soft);}
+  .main li{margin:7px 0;}
+  .main li::marker{color:var(--accent);}
+  strong{color:var(--ink);font-weight:600;}
+  .lead{font-size:1.06rem;color:var(--ink-soft);}
+
+  /* code + ascii */
+  pre{margin:18px 0;background:var(--code-bg);border-radius:var(--radius-sm);overflow:auto;border:1px solid #0a1422;}
+  pre .bar{display:flex;align-items:center;gap:7px;padding:9px 14px;background:var(--code-bar);border-bottom:1px solid #0a1422;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#7f97b6;letter-spacing:.04em;}
+  pre .bar .d{width:10px;height:10px;border-radius:50%;background:#33485f;}
+  pre .bar .d.r{background:#e06c63;}pre .bar .d.y{background:#e0b34f;}pre .bar .d.g{background:#5fb37e;}
+  pre .bar .fn{margin-left:6px;}
+  pre code{display:block;padding:15px 16px;font-family:'JetBrains Mono',monospace;font-size:13.3px;line-height:1.62;color:var(--code-text);white-space:pre;}
+  pre.ascii code{color:#bcd2ea;font-size:12.8px;line-height:1.5;}
+  /* token tints (manual) */
+  .kw{color:#7fb3ff;}    /* keyword */
+  .ty{color:#6fd6c4;}    /* type */
+  .st{color:#e6c08a;}    /* string */
+  .cm{color:#5d7characters;} 
+  .cm{color:#5f7790;font-style:italic;} /* comment */
+  .nm{color:#e58fb0;}    /* number */
+  .fn2{color:#c9a8ff;}   /* function */
+
+  code.inline{font-family:'JetBrains Mono',monospace;font-size:.86em;background:#eef2f8;border:1px solid var(--line-soft);border-radius:5px;padding:.08em .42em;color:#1a2c42;}
+
+  /* callouts */
+  .call{border:1px solid var(--line);border-left-width:4px;border-radius:var(--radius-sm);padding:14px 17px;margin:18px 0;background:var(--surface);box-shadow:var(--shadow);}
+  .call .ct{display:flex;align-items:center;gap:9px;font-family:'JetBrains Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;margin-bottom:6px;}
+  .call p:first-of-type{margin-top:0;}
+  .call p:last-child{margin-bottom:0;}
+  .call.why{border-left-color:var(--accent);background:linear-gradient(180deg,var(--accent-wash),#fff 70%);} .call.why .ct{color:var(--accent-deep);}
+  .call.gov{border-left-color:var(--amber);background:linear-gradient(180deg,var(--amber-wash),#fff 70%);} .call.gov .ct{color:#b8650f;}
+  .call.arch{border-left-color:var(--green);background:linear-gradient(180deg,var(--green-wash),#fff 70%);} .call.arch .ct{color:#157a51;}
+  .call.trap{border-left-color:var(--red);background:linear-gradient(180deg,var(--red-wash),#fff 70%);} .call.trap .ct{color:#b62f29;}
+  .call.note{border-left-color:var(--muted-2);} .call.note .ct{color:var(--muted);}
+
+  /* tables */
+  .tbl{overflow:auto;margin:18px 0;border:1px solid var(--line);border-radius:var(--radius-sm);box-shadow:var(--shadow);}
+  table{border-collapse:collapse;width:100%;font-size:14px;background:var(--surface);}
+  th,td{text-align:left;padding:10px 13px;border-bottom:1px solid var(--line-soft);vertical-align:top;}
+  th{background:#f0f4f9;font-family:'Space Grotesk',sans-serif;font-weight:600;color:var(--ink);font-size:13px;letter-spacing:.01em;}
+  tbody tr:last-child td{border-bottom:0;}
+  tbody tr:hover{background:#f7faff;}
+  td code{font-family:'JetBrains Mono',monospace;font-size:12.5px;}
+
+  /* mini chips */
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;}
+  .chip{font-family:'JetBrains Mono',monospace;font-size:12px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 11px;color:var(--ink-soft);}
+  .chip b{color:var(--accent-deep);}
+
+  /* details / quiz */
+  details{border:1px solid var(--line);border-radius:var(--radius-sm);margin:11px 0;background:var(--surface);overflow:hidden;}
+  details[open]{box-shadow:var(--shadow);}
+  summary{cursor:pointer;padding:12px 15px;font-weight:600;color:var(--ink);list-style:none;display:flex;gap:11px;align-items:flex-start;}
+  summary::-webkit-details-marker{display:none;}
+  summary .q{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent);background:var(--accent-wash);border-radius:6px;padding:2px 8px;white-space:nowrap;margin-top:1px;}
+  summary:hover{background:#f7faff;}
+  .ans{padding:2px 16px 15px 16px;border-top:1px solid var(--line-soft);color:var(--ink-soft);font-size:14.6px;}
+  .ans p:first-child{margin-top:11px;}
+
+  /* faq grid */
+  .faq details summary{font-weight:500;font-size:14.7px;}
+
+  /* numbered mistakes */
+  .mlist{counter-reset:m;list-style:none;padding:0;margin:14px 0;}
+  .mlist li{counter-increment:m;position:relative;padding:9px 12px 9px 46px;border:1px solid var(--line-soft);border-radius:8px;margin:8px 0;background:var(--surface);font-size:14.4px;}
+  .mlist li::before{content:counter(m);position:absolute;left:10px;top:9px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:#fff;background:var(--accent);width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;}
+  .mlist.amber li::before{background:var(--amber);}
+  .mlist.red li::before{background:var(--red);}
+  .mlist .fix{color:var(--green);font-weight:600;}
+
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:14px 0;font-size:14.5px;}
+  .kv dt{font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--accent-deep);font-weight:500;}
+  .kv dd{margin:0;color:var(--ink-soft);}
+
+  hr.soft{border:0;border-top:1px solid var(--line);margin:34px 0;}
+
+  /* capstone cards */
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0;}
+  .card{border:1px solid var(--line);border-radius:var(--radius-sm);padding:16px 18px;background:var(--surface);box-shadow:var(--shadow);}
+  .card h4{margin-top:0;}
+  .next-pill{display:inline-flex;align-items:center;gap:9px;background:var(--ink);color:#fff;border-radius:999px;padding:10px 18px;font-family:'JetBrains Mono',monospace;font-size:13px;letter-spacing:.03em;margin-top:6px;}
+  .next-pill b{color:#7fd0ff;}
+
+  .footer{border-top:1px solid var(--line);background:#0E1A2B;color:#9fb4cf;}
+  .footer .wrap{padding:26px 22px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;font-family:'JetBrains Mono',monospace;font-size:12px;}
+
+  .totop{position:fixed;right:18px;bottom:18px;z-index:150;background:var(--ink);color:#fff;border:none;width:44px;height:44px;border-radius:12px;cursor:pointer;font-size:18px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .2s;}
+  .totop.show{opacity:1;pointer-events:auto;}
+
+  /* responsive */
+  @media (max-width:1024px){
+    .layout{grid-template-columns:1fr;gap:0;}
+    .toc{display:none;}
+    .mobile-toc{display:block;margin:22px 0 0;}
+    .mobile-toc details{border-radius:var(--radius-sm);}
+    .mobile-toc summary{font-family:'JetBrains Mono',monospace;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-deep);}
+    .mobile-toc .toc-links{padding:4px 8px 12px;display:grid;grid-template-columns:1fr 1fr;gap:2px;}
+    .mobile-toc .toc-links a{display:flex;gap:8px;padding:7px 8px;border-radius:7px;font-size:13px;color:var(--ink-soft);}
+    .mobile-toc .toc-links a .num{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--muted-2);}
+    .main{padding:30px 0 70px;}
+    .grid2,.mobile-toc .toc-links{grid-template-columns:1fr;}
+  }
+  @media (max-width:560px){
+    body{font-size:16px;}
+    .phase-head{gap:12px;}
+    .hero-meta{gap:18px;}
+    .mobile-toc .toc-links{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div id="progress"></div>
+
+<!-- ============ HERO ============ -->
+<header class="hero">
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand"><span class="dot"></span><span>APEX&nbsp;&middot;&nbsp;ARCHITECT TRACK</span></div>
+      <div class="track">LESSON 01 / 05 &nbsp;·&nbsp; 20 PHASES &nbsp;·&nbsp; beginner → architect</div>
+    </div>
+
+    <div class="eyebrow"><span class="tag">Topic 01</span> The foundation everything else stands on</div>
+    <h1 class="title">What is <span class="b">Apex</span>?</h1>
+    <p class="thesis">Apex is the only general-purpose programming language designed to run <b>inside someone else's datacenter, beside thousands of other companies' code, on shared hardware</b> — and stay safe doing it. Understand that one sentence and every strange rule in Salesforce starts to make sense.</p>
+
+    <div class="hero-meta">
+      <div class="hm"><span class="k">Language type</span><span class="v">Proprietary · OOP · Java-like</span></div>
+      <div class="hm"><span class="k">Runs on</span><span class="v">Salesforce servers only</span></div>
+      <div class="hm"><span class="k">Compiled</span><span class="v">At save time → bytecode</span></div>
+      <div class="hm"><span class="k">Defining trait</span><span class="v">Governed &amp; multi-tenant</span></div>
+    </div>
+    <div class="hero-rule"></div>
+  </div>
+</header>
+
+<div class="wrap">
+<div class="layout">
+
+  <!-- ============ SIDEBAR TOC ============ -->
+  <nav class="toc" aria-label="Lesson contents">
+    <div class="toc-inner">
+      <h4>// 20 phases</h4>
+      <a href="#orient"><span class="num">00</span>Big-picture orientation</a>
+      <a href="#p1"><span class="num">01</span>Beginner explanation</a>
+      <a href="#p2"><span class="num">02</span>Why Apex exists</a>
+      <a href="#p3"><span class="num">03</span>Internal working</a>
+      <a href="#p4"><span class="num">04</span>Architecture deep dive</a>
+      <a href="#p5"><span class="num">05</span>Enterprise examples</a>
+      <a href="#p6"><span class="num">06</span>Coding examples</a>
+      <a href="#p7"><span class="num">07</span>Visual learning</a>
+      <a href="#p8"><span class="num">08</span>Common mistakes ×60</a>
+      <a href="#p9"><span class="num">09</span>Debugging</a>
+      <a href="#p10"><span class="num">10</span>Performance</a>
+      <a href="#p11"><span class="num">11</span>Security</a>
+      <a href="#p12"><span class="num">12</span>Interview prep</a>
+      <a href="#p13"><span class="num">13</span>Project scenarios</a>
+      <a href="#p14"><span class="num">14</span>Best practices</a>
+      <a href="#p15"><span class="num">15</span>Hidden details</a>
+      <a href="#p16"><span class="num">16</span>50 FAQs</a>
+      <a href="#p17"><span class="num">17</span>Knowledge check</a>
+      <a href="#p18"><span class="num">18</span>Hands-on exercises</a>
+      <a href="#p19"><span class="num">19</span>Revision notes</a>
+      <a href="#p20"><span class="num">20</span>Connections</a>
+      <a href="#capstone"><span class="num">★</span>End-of-topic capstone</a>
+    </div>
+  </nav>
+
+  <!-- ============ MAIN ============ -->
+  <main class="main">
+
+    <!-- mobile toc -->
+    <div class="mobile-toc">
+      <details>
+        <summary>// Jump to a phase</summary>
+        <div class="toc-links">
+          <a href="#orient"><span class="num">00</span>Orientation</a>
+          <a href="#p1"><span class="num">01</span>Beginner</a>
+          <a href="#p2"><span class="num">02</span>Why</a>
+          <a href="#p3"><span class="num">03</span>Internal</a>
+          <a href="#p4"><span class="num">04</span>Architecture</a>
+          <a href="#p5"><span class="num">05</span>Enterprise</a>
+          <a href="#p6"><span class="num">06</span>Coding</a>
+          <a href="#p7"><span class="num">07</span>Visual</a>
+          <a href="#p8"><span class="num">08</span>Mistakes</a>
+          <a href="#p9"><span class="num">09</span>Debugging</a>
+          <a href="#p10"><span class="num">10</span>Performance</a>
+          <a href="#p11"><span class="num">11</span>Security</a>
+          <a href="#p12"><span class="num">12</span>Interview</a>
+          <a href="#p13"><span class="num">13</span>Scenarios</a>
+          <a href="#p14"><span class="num">14</span>Best practice</a>
+          <a href="#p15"><span class="num">15</span>Hidden</a>
+          <a href="#p16"><span class="num">16</span>FAQs</a>
+          <a href="#p17"><span class="num">17</span>Quiz</a>
+          <a href="#p18"><span class="num">18</span>Exercises</a>
+          <a href="#p19"><span class="num">19</span>Revision</a>
+          <a href="#p20"><span class="num">20</span>Connections</a>
+          <a href="#capstone"><span class="num">★</span>Capstone</a>
+        </div>
+      </details>
+    </div>
+
+    <!-- ===== ORIENTATION ===== -->
+    <section class="phase" id="orient">
+      <div class="phase-head">
+        <span class="phase-num">00</span>
+        <div><h2>2-Minute Orientation: where Apex sits</h2>
+        <div class="sub">Before the definition — the map, so every later detail has a home.</div></div>
+      </div>
+
+      <p class="lead">Picture Salesforce as a giant office building that thousands of companies rent space in at the same time. The building already comes furnished: there's a database, screens, security guards, an automation system. Most days you just <em>configure</em> the furniture — point and click. But sometimes the building's standard furniture can't do what your business needs. That's when you write <strong>Apex</strong>: custom logic the building agrees to run for you, under strict house rules.</p>
+
+      <p>Here is the whole platform on one page. Notice where Apex lives — it is the <strong>custom code layer</strong> that hooks into the platform's automation pipeline:</p>
+
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">salesforce-platform.map</span></div><code>            ┌──────────────────────────────────────────────┐
+            │            USER INTERFACE LAYER              │
+            │   Lightning  ·  LWC  ·  Aura  ·  Mobile      │
+            │   Experience Cloud  ·  Visualforce (legacy)  │
+            └───────────────────────┬──────────────────────┘
+                                    │  requests
+            ┌───────────────────────▼──────────────────────┐
+            │              BUSINESS LOGIC LAYER            │
+            │                                              │
+            │   POINT & CLICK            PRO-CODE          │
+            │   ───────────────          ─────────         │
+            │   Flows / Workflow   ◄──►   APEX  ◄── you    │
+            │   Validation Rules          (triggers,       │
+            │   Approval Process          classes, async)  │
+            │                                              │
+            │      ▲ both run inside the same engine ▲     │
+            └───────────────────────┬──────────────────────┘
+                                    │
+            ┌───────────────────────▼──────────────────────┐
+            │        METADATA + RUNTIME ENGINE (kernel)    │
+            │   Compiles, governs, enforces multi-tenancy  │
+            └───────────────────────┬──────────────────────┘
+                                    │
+            ┌───────────────────────▼──────────────────────┐
+            │        SHARED DATABASE  (your org's data)    │
+            │     Accounts · Contacts · Custom Objects     │
+            └──────────────────────────────────────────────┘</code></pre>
+
+      <p>Everything in the next 20 phases is really about <strong>that middle layer</strong> — what Apex is, why it behaves the way it does, and how the engine underneath keeps it from harming the neighbors. Keep this picture handy.</p>
+
+      <div class="chips">
+        <span class="chip"><b>Tenant</b> = one company's org</span>
+        <span class="chip"><b>Metadata</b> = config-as-data</span>
+        <span class="chip"><b>Runtime engine</b> = the platform kernel</span>
+        <span class="chip"><b>Governor limits</b> = the house rules</span>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 1 ===== -->
+    <section class="phase" id="p1">
+      <div class="phase-head"><span class="phase-num">P01</span>
+        <div><h2>Beginner Explanation</h2><div class="sub">Explained as if you've never seen Salesforce.</div></div>
+      </div>
+
+      <p>Forget Salesforce for a second. Imagine you bought a <strong>fully-built smart home</strong>. The lights, locks, thermostat, and security camera already work out of the box. You can change settings through an app: "turn the porch light on at 7pm," "lock the door at night." That's <em>configuration</em> — no programming required.</p>
+
+      <p>One day you want something the app can't do: "If the door unlocks <em>and</em> it's raining <em>and</em> the kids' school is closed, send Mom a text and turn on the hallway lights." No settings screen offers that exact combination. So the smart-home company gives you a small, safe scripting language to write that rule yourself. <strong>Apex is exactly that scripting language — but for Salesforce.</strong></p>
+
+      <div class="call why">
+        <div class="ct">◆ Plain definition</div>
+        <p><strong>Apex</strong> is Salesforce's own programming language. You use it to write custom business logic — rules and actions that run automatically when data changes or when a screen calls them — directly on Salesforce's servers, right next to your data.</p>
+      </div>
+
+      <p>A few everyday comparisons to lock it in:</p>
+      <div class="tbl"><table>
+        <thead><tr><th>If you know…</th><th>Then Apex is…</th></tr></thead>
+        <tbody>
+          <tr><td>Excel formulas &amp; macros</td><td>The "macro" layer — but for an enterprise database instead of a spreadsheet.</td></tr>
+          <tr><td>Java / C#</td><td>A close cousin. The syntax will feel familiar in a day; the <em>environment</em> is what's new.</td></tr>
+          <tr><td>SQL stored procedures</td><td>Similar idea — code that lives <em>with</em> the database and runs server-side — but object-oriented and event-driven.</td></tr>
+          <tr><td>JavaScript in a browser</td><td>JS runs in <em>your</em> browser; Apex runs on <em>Salesforce's</em> server. Location is the whole point.</td></tr>
+        </tbody>
+      </table></div>
+
+      <p>The four facts a beginner must walk away with:</p>
+      <ol>
+        <li><strong>It's Salesforce-only.</strong> You can't run Apex on your laptop or AWS. It only executes on Salesforce's platform.</li>
+        <li><strong>It lives with the data.</strong> Unlike a normal app that calls a far-away database over the network, Apex runs <em>inside</em> the same system as the records it touches — so reading and writing data is a built-in part of the language.</li>
+        <li><strong>It's event-driven.</strong> Most Apex doesn't run because a user "opened your app." It runs because something happened — a record was saved, a button clicked, a scheduled time arrived.</li>
+        <li><strong>It runs under supervision.</strong> Because you're sharing hardware with thousands of other companies, the platform constantly watches your code and stops it the instant it asks for too much. (That's <strong>governor limits</strong> — Phase 2 explains why.)</li>
+      </ol>
+    </section>
+
+    <!-- ===== PHASE 2 ===== -->
+    <section class="phase" id="p2">
+      <div class="phase-head"><span class="phase-num">P02</span>
+        <div><h2>Why? — the problem Apex solves</h2><div class="sub">Why does this language exist at all, and what breaks without it?</div></div>
+      </div>
+
+      <h3>The problem: configuration has a ceiling</h3>
+      <p>Salesforce's promise is "build apps without code." For ~80% of needs, clicks are enough. But every real enterprise hits cases clicks can't express: multi-step calculations, complex cross-object logic, calling an external bank API, processing millions of records overnight. Without a programming escape hatch, customers would outgrow the platform and leave. <strong>Apex is that escape hatch</strong> — it extends the platform without forcing you off it.</p>
+
+      <h3>The deeper problem: you can't just let people run "any" code</h3>
+      <p>Here's the part that makes Apex unique. Salesforce is <strong>multi-tenant</strong> — your code runs on the same physical servers as thousands of other companies. If Salesforce let you upload arbitrary Java/Python, one customer's bad loop ( <code class="inline">while(true){}</code> ) or memory leak could freeze the server and take down everyone else. That's unacceptable when you're selling shared infrastructure.</p>
+
+      <div class="call gov">
+        <div class="ct">⚠ The core trade-off</div>
+        <p>Salesforce needed a language powerful enough to be useful, but <strong>controllable enough to never let one tenant harm another</strong>. Off-the-shelf languages (Java, C#, Python) are too open — they give code unlimited memory, threads, and runtime. So Salesforce built <em>its own</em> language they fully control end-to-end: parser, compiler, and runtime. That total control is exactly what lets them insert a "meter" on every operation.</p>
+      </div>
+
+      <h3>What would happen if Apex didn't exist?</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Without Apex…</th><th>Consequence</th></tr></thead>
+        <tbody>
+          <tr><td>No custom server-side logic</td><td>Complex businesses (banks, insurers) couldn't model their processes → they'd build elsewhere.</td></tr>
+          <tr><td>Customers use a generic language instead</td><td>Salesforce loses control of the runtime → can't protect tenants → the whole shared model collapses.</td></tr>
+          <tr><td>All logic pushed to the browser/integration layer</td><td>Logic far from data = slow, fragile, insecure, and not transactional.</td></tr>
+          <tr><td>No automatic resource governance</td><td>One runaway loop could degrade thousands of orgs ("noisy neighbor" problem).</td></tr>
+        </tbody>
+      </table></div>
+
+      <p>So Apex isn't just "Salesforce's Java." It's a <strong>deliberate design answer to multi-tenancy</strong>: a language whose entire personality — strong typing, no threads you control, mandatory limits, save-time compilation — exists to make custom code safe to run on shared hardware. Every "annoying" restriction you'll meet later is a tax you pay for never having to manage a server.</p>
+    </section>
+
+    <!-- ===== PHASE 3 ===== -->
+    <section class="phase" id="p3">
+      <div class="phase-head"><span class="phase-num">P03</span>
+        <div><h2>Internal Working</h2><div class="sub">Step-by-step: what actually happens when your Apex runs.</div></div>
+      </div>
+
+      <p>Two journeys matter: (A) what happens when you <strong>save</strong> Apex, and (B) what happens when a record is saved and your Apex <strong>fires</strong>. Beginners conflate them; architects keep them separate.</p>
+
+      <h3>A. Saving Apex (compile time)</h3>
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">apex-save.flow</span></div><code>  You click Save / deploy
+        ↓
+  Source code sent to Salesforce
+        ↓
+  PARSE      → check grammar (syntax errors caught here)
+        ↓
+  RESOLVE    → check every reference exists
+               (Account.Industry? that class? that method?)
+        ↓
+  COMPILE    → turn into Apex bytecode (platform instructions)
+        ↓
+  STORE      → bytecode saved as METADATA in the database
+        ↓
+  ✅ Saved. Nothing has executed yet.</code></pre>
+      <p>Key insight: <strong>Apex is compiled when you save it, not when it runs.</strong> If a field your code references is later deleted, you can't even save dependent changes — the platform protects integrity at compile time.</p>
+
+      <h3>B. A record is saved and Apex fires (run time)</h3>
+      <p>This is the famous <strong>Order of Execution</strong>. When a user (or API) saves a record, the platform runs a fixed pipeline. Apex triggers are just two stops on it:</p>
+
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">order-of-execution.flow</span></div><code>  User clicks SAVE  (or API insert/update)
+        ↓
+  1. Load old record from DB / init for insert
+        ↓
+  2. Overwrite with new field values from the request
+        ↓
+  3. System validations (required, field type, length)
+        ↓
+  4. ❮ BEFORE-SAVE record-triggered FLOWS ❯
+        ↓
+  5. ❮ BEFORE Apex TRIGGERS ❯        ← your code runs
+        ↓
+  6. Custom validation rules + duplicate rules re-run
+        ↓
+  7. Record saved to DB  (NOT yet committed)
+        ↓
+  8. ❮ AFTER Apex TRIGGERS ❯         ← your code runs
+        ↓
+  9. Assignment / auto-response rules
+        ↓
+ 10. Workflow rules (field updates may re-fire before/after
+       update triggers ONCE more)
+        ↓
+ 11. ❮ AFTER-SAVE record-triggered FLOWS ❯  → Processes
+        ↓
+ 12. Roll-up summary recalculation on parent
+       (parent record runs this WHOLE pipeline too)
+        ↓
+ 13. Criteria-based sharing recalculation
+        ↓
+ 14. ⟫ COMMIT to database ⟪   ← the point of no return
+        ↓
+ 15. POST-COMMIT: emails sent, async jobs
+       (@future / Queueable / Batch) actually enqueued</code></pre>
+
+      <div class="call arch">
+        <div class="ct">▲ Architect takeaway</div>
+        <p>Three facts hide in that diagram and explain a <em>lot</em> of production bugs: (1) <strong>Before</strong> triggers can change the record in memory for free (no extra DML); <strong>after</strong> triggers see the saved record but need DML to change it. (2) Nothing is permanent until <strong>step 14 commit</strong> — an unhandled exception anywhere rolls the entire transaction back. (3) Async work doesn't start mid-transaction; it's <strong>queued at commit</strong>, which is why a future call's effects appear "later."</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 4 ===== -->
+    <section class="phase" id="p4">
+      <div class="phase-head"><span class="phase-num">P04</span>
+        <div><h2>Architecture Deep Dive</h2><div class="sub">Request lifecycle, runtime engine, metadata, memory, CPU, transactions, async.</div></div>
+      </div>
+
+      <h3>The full request lifecycle</h3>
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">request-lifecycle.arch</span></div><code>  Browser / Mobile / API client
+        │  HTTPS
+        ▼
+  ┌─────────────────────────┐
+  │   Load Balancer         │  routes to a POD / instance
+  └───────────┬─────────────┘
+              ▼
+  ┌─────────────────────────┐
+  │  Application Server      │  stateless; picks any free server
+  │  (the "app tier")        │
+  └───────────┬─────────────┘
+              ▼
+  ┌─────────────────────────────────────────────┐
+  │           APEX RUNTIME ENGINE                │
+  │                                              │
+  │  ① Identify tenant (OrgID) from session      │
+  │  ② Load compiled bytecode from METADATA      │
+  │  ③ Open an EXECUTION CONTEXT (limits = 0)    │
+  │  ④ Interpret bytecode instruction-by-        │
+  │     instruction                              │
+  │       └─► every SOQL / DML / CPU tick passes │
+  │           through the GOVERNOR LIMIT METER   │
+  │  ⑤ Manage HEAP (object memory) per request   │
+  └───────────────────┬──────────────────────────┘
+                      ▼
+  ┌─────────────────────────────────────────────┐
+  │   SHARED MULTI-TENANT DATABASE               │
+  │   Data + Metadata stored together, every     │
+  │   row stamped with OrgID for isolation       │
+  └───────────────────┬──────────────────────────┘
+                      ▼
+              COMMIT  (or ROLLBACK on error)
+                      ▼
+              Response back up the stack</code></pre>
+
+      <h3>The metadata-driven secret</h3>
+      <p>Most software ships fixed tables and compiled binaries. Salesforce is different: <strong>your objects, fields, layouts, and even your compiled Apex are stored as data (metadata) in shared tables</strong>. The runtime engine reads that metadata and <em>materializes</em> your app on the fly. This is why you can create a custom object in seconds with no DBA — you're inserting metadata rows, not running <code class="inline">CREATE TABLE</code>.</p>
+
+      <div class="tbl"><table>
+        <thead><tr><th>Concept</th><th>What it really is</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Metadata</strong></td><td>The blueprint of your org (objects, fields, code) stored as rows the engine reads.</td></tr>
+          <tr><td><strong>Runtime engine</strong></td><td>The platform kernel that interprets Apex bytecode + applies your metadata to generate behavior.</td></tr>
+          <tr><td><strong>Multi-tenant DB</strong></td><td>Huge shared tables; every row carries an <code>OrgID</code> so tenants never see each other's data.</td></tr>
+          <tr><td><strong>Execution context</strong></td><td>One bounded unit of work where limits are counted and a single transaction lives. (Deep-dive in Topic 05.)</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Memory (heap), CPU, transactions, and async — at a glance</h3>
+      <div class="kv">
+        <dt>HEAP</dt><dd>The memory your request uses for objects (lists, maps, strings). Capped at <strong>6&nbsp;MB sync / 12&nbsp;MB async</strong>. Load 2M records into a list → heap blows up.</dd>
+        <dt>CPU TIME</dt><dd>Time spent computing on Salesforce servers (loops, logic — <em>not</em> waiting on DB/callouts). Capped at <strong>10s sync / 60s async</strong>.</dd>
+        <dt>TRANSACTION</dt><dd>All-or-nothing boundary. One execution context = one transaction. Error → everything rolls back to step before save.</dd>
+        <dt>QUEUE / ASYNC</dt><dd>Heavy or external work runs <em>later</em> on a separate context with fresh, often higher limits: <code>@future</code>, <code>Queueable</code>, <code>Batch</code>, <code>Scheduled</code>.</dd>
+      </div>
+
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">sync-vs-async.arch</span></div><code>  SYNCHRONOUS context              ASYNCHRONOUS context
+  (user is waiting)                (runs in background)
+  ─────────────────                ────────────────────
+  SOQL queries     100             SOQL queries     200
+  DML statements   150             DML statements   150
+  CPU time         10,000 ms       CPU time         60,000 ms
+  Heap             6 MB            Heap             12 MB
+        │                                  ▲
+        │  too big / external?             │  platform schedules
+        └──────────────────────────────────┘  it on a free server</code></pre>
+
+      <div class="call gov">
+        <div class="ct">⚠ Why limits live in the architecture</div>
+        <p>The governor meter isn't a linter bolted on top — it's woven into the runtime interpreter itself. Each bytecode instruction that touches a shared resource increments a counter; cross the line and the engine throws an uncatchable <code class="inline">LimitException</code> and kills the transaction. That tight coupling is only possible <em>because</em> Salesforce owns the entire language stack (Phase 2).</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 5 ===== -->
+    <section class="phase" id="p5">
+      <div class="phase-head"><span class="phase-num">P05</span>
+        <div><h2>Real Enterprise Examples</h2><div class="sub">Where Apex earns its keep across industries.</div></div>
+      </div>
+      <div class="tbl"><table>
+        <thead><tr><th>Industry</th><th>Where Apex is used</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Banking</strong> <span style="color:var(--muted)">(e.g. onboarding)</span></td><td>KYC/AML orchestration, EDD risk scoring, real-time callouts to core-banking &amp; sanctions-screening APIs, complex eligibility logic, audit-trail creation on every stage change.</td></tr>
+          <tr><td><strong>Insurance</strong></td><td>Premium &amp; quote calculation engines, policy renewal batch jobs, claims routing triggers, integration with underwriting/rating systems.</td></tr>
+          <tr><td><strong>Healthcare</strong></td><td>Patient-record validation, consent enforcement, appointment scheduling rules, HL7/FHIR integration handlers, PHI access logging.</td></tr>
+          <tr><td><strong>Retail / E-commerce</strong></td><td>Order processing triggers, inventory sync to ERP, loyalty-point accrual, nightly catalog import via Batch Apex.</td></tr>
+          <tr><td><strong>Manufacturing</strong></td><td>Bill-of-materials calculations, asset/warranty automation, supplier-portal logic on Experience Cloud, IoT-signal-to-case creation.</td></tr>
+          <tr><td><strong>Education</strong></td><td>Admissions workflows, student-record roll-ups, scheduled jobs to recalc GPA/standing, SIS integrations.</td></tr>
+          <tr><td><strong>Telecom</strong></td><td>Plan-change provisioning callouts, churn-scoring triggers, high-volume billing reconciliation batches.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="call arch">
+        <div class="ct">▲ Pattern to notice</div>
+        <p>Across every industry the same three Apex jobs recur: <strong>(1) validate/enrich a record the moment it changes</strong> (triggers), <strong>(2) talk to an external system</strong> (callouts, often async), and <strong>(3) process big volumes off-hours</strong> (Batch/Scheduled). If you master those three patterns, you can implement most enterprise requirements.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 6 ===== -->
+    <section class="phase" id="p6">
+      <div class="phase-head"><span class="phase-num">P06</span>
+        <div><h2>Coding Examples</h2><div class="sub">Simplest → harder. Every keyword and symbol explained.</div></div>
+      </div>
+
+      <h4>Example 1 — the absolute minimum (Anonymous Apex)</h4>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">hello.apex</span></div><code><span class="ty">System</span>.<span class="fn2">debug</span>(<span class="st">'Hello, Apex'</span>);</code></pre>
+      <ul>
+        <li><code class="inline">System</code> — a built-in class Salesforce provides (a toolbox of utilities).</li>
+        <li><code class="inline">.debug(...)</code> — a method on it that writes a message to the debug log.</li>
+        <li><code class="inline">'Hello, Apex'</code> — a <em>String</em> literal; single quotes (Apex uses single quotes for strings, unlike Java's double quotes).</li>
+        <li><code class="inline">;</code> — every statement ends with a semicolon. Non-negotiable.</li>
+      </ul>
+
+      <h4>Example 2 — variables &amp; types (Apex is strongly typed)</h4>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">types.apex</span></div><code><span class="ty">Integer</span> count = <span class="nm">5</span>;            <span class="cm">// whole number</span>
+<span class="ty">String</span>  name  = <span class="st">'Rabobank'</span>;   <span class="cm">// text</span>
+<span class="ty">Boolean</span> isVip = <span class="kw">true</span>;          <span class="cm">// true / false</span>
+<span class="ty">Decimal</span> rate  = <span class="nm">7.25</span>;          <span class="cm">// precise number (money!)</span>
+
+<span class="ty">System</span>.<span class="fn2">debug</span>(name + <span class="st">' has '</span> + count + <span class="st">' cases'</span>);</code></pre>
+      <ul>
+        <li>You must declare a <strong>type</strong> before each variable (<code class="inline">Integer</code>, <code class="inline">String</code>…). The compiler enforces it — typos become compile errors, not runtime surprises.</li>
+        <li><code class="inline">Decimal</code>, not <code class="inline">Double</code>, for money — it avoids floating-point rounding errors.</li>
+        <li><code class="inline">+</code> concatenates strings (and adds numbers).</li>
+      </ul>
+
+      <h4>Example 3 — reading data with SOQL (the killer feature)</h4>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">query.apex</span></div><code><span class="cm">// SOQL is built INTO the language — no driver, no connection string.</span>
+<span class="ty">List</span>&lt;<span class="ty">Account</span>&gt; banks = [
+    <span class="kw">SELECT</span> Id, Name, Industry
+    <span class="kw">FROM</span> Account
+    <span class="kw">WHERE</span> Industry = <span class="st">'Banking'</span>
+    <span class="kw">LIMIT</span> <span class="nm">10</span>
+];
+
+<span class="kw">for</span> (<span class="ty">Account</span> a : banks) {
+    <span class="ty">System</span>.<span class="fn2">debug</span>(a.Name);
+}</code></pre>
+      <ul>
+        <li><code class="inline">List&lt;Account&gt;</code> — a <em>collection</em> (ordered list) whose elements are <code class="inline">Account</code> records. The <code class="inline">&lt; &gt;</code> is the element type.</li>
+        <li><code class="inline">[ SELECT … ]</code> — a SOQL query written inline in square brackets. The platform runs it against your org's data and returns records directly into the variable. <em>This tight data-language fusion is what makes Apex special.</em></li>
+        <li><code class="inline">for (Account a : banks)</code> — a for-each loop; <code class="inline">a</code> is each record in turn.</li>
+      </ul>
+
+      <h4>Example 4 — a class &amp; method (real structure)</h4>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">CaseService.apex</span></div><code><span class="kw">public</span> <span class="kw">with sharing</span> <span class="kw">class</span> <span class="ty">CaseService</span> {
+
+    <span class="cm">// returns how many open cases an account has</span>
+    <span class="kw">public</span> <span class="kw">static</span> <span class="ty">Integer</span> <span class="fn2">openCaseCount</span>(<span class="ty">Id</span> accountId) {
+        <span class="kw">return</span> [
+            <span class="kw">SELECT</span> count()
+            <span class="kw">FROM</span> Case
+            <span class="kw">WHERE</span> AccountId = :accountId
+              <span class="kw">AND</span> Status != <span class="st">'Closed'</span>
+        ];
+    }
+}</code></pre>
+      <ul>
+        <li><code class="inline">public</code> — visibility; this class/method can be called from elsewhere.</li>
+        <li><code class="inline">with sharing</code> — run respecting the user's record-access rules (security; Phase 11). A deliberate, important keyword.</li>
+        <li><code class="inline">static</code> — call it without creating an object: <code class="inline">CaseService.openCaseCount(id)</code>.</li>
+        <li><code class="inline">Id</code> — a special 15/18-char Salesforce type for record identifiers.</li>
+        <li><code class="inline">:accountId</code> — a <strong>bind variable</strong>; the colon injects an Apex variable safely into SOQL (no SQL-injection risk).</li>
+        <li><code class="inline">SELECT count()</code> — an aggregate query returning a number directly.</li>
+      </ul>
+
+      <h4>Example 5 — a bulk-safe trigger (the right way, day one)</h4>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">AccountTrigger.apex</span></div><code><span class="kw">trigger</span> <span class="ty">AccountTrigger</span> <span class="kw">on</span> Account (<span class="kw">before</span> <span class="kw">insert</span>) {
+
+    <span class="cm">// Trigger.new = the list of records being saved (could be 1 or 200)</span>
+    <span class="kw">for</span> (<span class="ty">Account</span> acc : <span class="ty">Trigger</span>.<span class="kw">new</span>) {
+        <span class="kw">if</span> (<span class="ty">String</span>.<span class="fn2">isBlank</span>(acc.Rating)) {
+            acc.Rating = <span class="st">'Warm'</span>;   <span class="cm">// before-insert: change in memory, no DML needed</span>
+        }
+    }
+}</code></pre>
+      <ul>
+        <li><code class="inline">trigger … on Account (before insert)</code> — runs <em>before</em> new Accounts are saved.</li>
+        <li><code class="inline">Trigger.new</code> — a context list of <strong>all</strong> records in this save. <em>Always loop the collection — never assume one record.</em> This single habit prevents the #1 Salesforce bug (next phase).</li>
+        <li>Because it's <code class="inline">before insert</code>, assigning <code class="inline">acc.Rating</code> just sets the value about to be saved — no separate database write.</li>
+      </ul>
+      <div class="call trap">
+        <div class="ct">✕ Never do this</div>
+        <p>Putting a <code class="inline">SELECT</code> or <code class="inline">insert</code> <em>inside</em> the loop. With 200 records that becomes 200 queries — you'll hit the 100-SOQL governor limit and the whole save fails. Query once <em>before</em> the loop into a Map, then look up inside the loop. (We'll drill this in Topic 03.)</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 7 ===== -->
+    <section class="phase" id="p7">
+      <div class="phase-head"><span class="phase-num">P07</span>
+        <div><h2>Visual Learning</h2><div class="sub">Mind map, decision tree, memory model, lifecycle.</div></div>
+      </div>
+
+      <h4>Mind map — "What is Apex?"</h4>
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">apex.mindmap</span></div><code>                         ┌── runs ONLY on Salesforce servers
+        WHAT ─────────────┤── Java-like, strongly typed, OOP
+                          └── data language (SOQL/DML) built in
+                          
+                         ┌── extends the platform past clicks
+        WHY  ─────────────┤── safe code on shared (multi-tenant) HW
+                          └── Salesforce controls the whole stack
+        
+   ╭── APEX ──╮          ┌── compiled at SAVE → bytecode → metadata
+        HOW  ─────────────┤── interpreted by the runtime engine
+                          └── every op metered by governor limits
+                          
+                         ┌── Triggers (react to data changes)
+        FORMS ────────────┤── Classes (reusable logic / services)
+                          ├── Async (Future / Queueable / Batch)
+                          └── Anonymous (one-off scripts)</code></pre>
+
+      <h4>Decision tree — "Should I even write Apex?"</h4>
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">do-i-need-apex.tree</span></div><code>  Need custom behavior?
+        │
+        ├─ No ─────────────────────────► use standard features
+        │
+        └─ Yes
+             │
+             Can a FLOW / Validation Rule do it?
+             │
+             ├─ Yes ───────────────────► use clicks (cheaper to maintain)
+             │
+             └─ No
+                  │
+                  Is it: complex logic, callouts to external
+                  systems, bulk/async, or heavy transactions?
+                  │
+                  └─ Yes ──────────────► WRITE APEX</code></pre>
+
+      <h4>Heap memory model (one request)</h4>
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">heap.memory</span></div><code>  EXECUTION CONTEXT  (one transaction)
+  ┌──────────────────────────────────────────┐
+  │  HEAP  (6 MB sync / 12 MB async)          │
+  │  ┌────────────┐ ┌────────────┐            │
+  │  │ List&lt;Acct&gt; │ │ Map&lt;Id,..&gt; │  strings…  │
+  │  └────────────┘ └────────────┘            │
+  │                                            │
+  │  LIMIT COUNTERS (reset to 0 here):         │
+  │    SOQL: 3/100   DML: 1/150   CPU: 240ms   │
+  └──────────────────────────────────────────┘
+        when context ends → heap freed, counters gone</code></pre>
+
+      <h4>Compile-time vs run-time (side by side)</h4>
+      <div class="tbl"><table>
+        <thead><tr><th></th><th>Compile time (save)</th><th>Run time (execute)</th></tr></thead>
+        <tbody>
+          <tr><td><strong>When</strong></td><td>When you save/deploy code</td><td>When an event/call triggers it</td></tr>
+          <tr><td><strong>Catches</strong></td><td>Syntax + missing references</td><td>Logic errors, null pointers, limits</td></tr>
+          <tr><td><strong>Output</strong></td><td>Bytecode stored as metadata</td><td>Effects on data + debug logs</td></tr>
+          <tr><td><strong>Governor limits?</strong></td><td>No</td><td>Yes — strictly enforced</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ===== PHASE 8 ===== -->
+    <section class="phase" id="p8">
+      <div class="phase-head"><span class="phase-num">P08</span>
+        <div><h2>Common Mistakes (60)</h2><div class="sub">Beginner → experienced → senior. Each with the fix.</div></div>
+      </div>
+
+      <h3>20 mistakes beginners make</h3>
+      <ol class="mlist">
+        <li>Writing a trigger that assumes <strong>one record</strong>. <span class="fix">Fix: always loop <code class="inline">Trigger.new</code>.</span></li>
+        <li>Putting SOQL inside a loop. <span class="fix">Fix: query once before the loop into a collection.</span></li>
+        <li>Putting DML inside a loop. <span class="fix">Fix: build a list, DML once after the loop.</span></li>
+        <li>Using <code class="inline">Double</code> for currency. <span class="fix">Fix: use <code class="inline">Decimal</code>.</span></li>
+        <li>Hardcoding 15/18-char record Ids. <span class="fix">Fix: query by criteria or use Custom Metadata.</span></li>
+        <li>Hardcoding usernames/profile names. <span class="fix">Fix: Custom Settings / Custom Metadata.</span></li>
+        <li>Thinking Apex runs in the browser. <span class="fix">Fix: it runs server-side; LWC/JS runs client-side.</span></li>
+        <li>Forgetting the semicolon / using double quotes for strings. <span class="fix">Fix: single quotes; end with <code class="inline">;</code>.</span></li>
+        <li>Ignoring null values → NullPointerException. <span class="fix">Fix: null-check or use safe navigation <code class="inline">?.</code>.</span></li>
+        <li>Not bulkifying test data (testing with 1 record). <span class="fix">Fix: test with 200+ records.</span></li>
+        <li>Believing data is committed mid-trigger. <span class="fix">Fix: commit happens after all triggers.</span></li>
+        <li>Confusing <code class="inline">before</code> vs <code class="inline">after</code> triggers. <span class="fix">Fix: before = edit in memory; after = read saved record.</span></li>
+        <li>Trying to edit <code class="inline">Trigger.new</code> in an <em>after</em> trigger (it's read-only). <span class="fix">Fix: do field edits in <em>before</em>.</span></li>
+        <li>Catching <code class="inline">Exception</code> and swallowing it silently. <span class="fix">Fix: handle specifically, log, re-throw if needed.</span></li>
+        <li>No test class / chasing 75% coverage with no asserts. <span class="fix">Fix: assert behavior, not just lines.</span></li>
+        <li>Using <code class="inline">SeeAllData=true</code> in tests. <span class="fix">Fix: create test data in the test.</span></li>
+        <li>Writing logic directly in the trigger body. <span class="fix">Fix: trigger calls a handler class.</span></li>
+        <li>Misusing <code class="inline">==</code> vs <code class="inline">.equals()</code> for strings (Apex == is case-insensitive for String!). <span class="fix">Fix: know that quirk; use <code class="inline">.equals()</code> when case matters.</span></li>
+        <li>Not understanding that static variables persist across the transaction. <span class="fix">Fix: use them for recursion guards.</span></li>
+        <li>Expecting <code class="inline">System.debug</code> to affect users. <span class="fix">Fix: it's log-only; use it for diagnostics.</span></li>
+      </ol>
+
+      <h3>20 mistakes experienced developers make</h3>
+      <ol class="mlist amber">
+        <li>Multiple triggers per object with unclear order. <span class="fix">Fix: one trigger per object + handler.</span></li>
+        <li>No recursion control → trigger re-fires itself. <span class="fix">Fix: static boolean / processed-Id set.</span></li>
+        <li>Mixing setup + non-setup objects in one DML (MixedDMLException). <span class="fix">Fix: separate, or use <code class="inline">@future</code>.</span></li>
+        <li>Querying more fields/rows than needed. <span class="fix">Fix: select only what you use; filter + LIMIT.</span></li>
+        <li>Nested loops over collections (O(n²)) → CPU timeout. <span class="fix">Fix: use Maps for O(1) lookups.</span></li>
+        <li>Doing callouts inside triggers synchronously (not allowed) . <span class="fix">Fix: async via Queueable/@future.</span></li>
+        <li>Ignoring partial-success on <code class="inline">Database.insert(list,false)</code>. <span class="fix">Fix: inspect <code class="inline">SaveResult</code>.</span></li>
+        <li>Hardcoding business values that should be configurable. <span class="fix">Fix: Custom Metadata Types.</span></li>
+        <li>Not handling governor limits defensively in reusable code. <span class="fix">Fix: check <code class="inline">Limits.getQueries()</code> in hot paths.</span></li>
+        <li>Over-using <code class="inline">@future</code> (no chaining, no return). <span class="fix">Fix: prefer Queueable.</span></li>
+        <li>Building unbounded queries that work in sandbox, fail in prod volume. <span class="fix">Fix: test at scale; Batch for big data.</span></li>
+        <li>Treating tests as a coverage tax, not a safety net. <span class="fix">Fix: assert + negative + bulk cases.</span></li>
+        <li>Leaking system-mode data ignoring sharing. <span class="fix">Fix: <code class="inline">with sharing</code> + FLS checks.</span></li>
+        <li>Cater-piling logic into one giant class. <span class="fix">Fix: separation of concerns / service layer.</span></li>
+        <li>Forgetting trigger context variables differ by event (<code class="inline">Trigger.old</code> null on insert). <span class="fix">Fix: guard by <code class="inline">Trigger.isInsert</code> etc.</span></li>
+        <li>Assuming roll-up/workflow won't re-enter triggers. <span class="fix">Fix: design for re-entrancy.</span></li>
+        <li>Not setting <code class="inline">savepoint</code>/rollback for multi-step ops. <span class="fix">Fix: <code class="inline">Database.setSavepoint()</code>.</span></li>
+        <li>Logging sensitive data to debug logs. <span class="fix">Fix: redact PII.</span></li>
+        <li>Building integrations with no retry/idempotency. <span class="fix">Fix: design idempotent endpoints.</span></li>
+        <li>Ignoring deployment/test-execution differences between orgs. <span class="fix">Fix: CI with full test runs.</span></li>
+      </ol>
+
+      <h3>20 mistakes even senior developers sometimes make</h3>
+      <ol class="mlist red">
+        <li>Treating limits as per-trigger, not per-<strong>transaction</strong> (they accumulate across all triggers/flows). <span class="fix">Fix: think transaction-wide.</span></li>
+        <li>Assuming async limits are "unlimited." <span class="fix">Fix: they're higher, not infinite.</span></li>
+        <li>Chaining Queueables without a depth/loop guard. <span class="fix">Fix: track depth, add exit condition.</span></li>
+        <li>Relying on trigger order across managed packages. <span class="fix">Fix: don't; design order-independent.</span></li>
+        <li>Forgetting workflow field updates re-fire triggers once. <span class="fix">Fix: account for the extra pass.</span></li>
+        <li>Building "frameworks" heavier than the problem. <span class="fix">Fix: right-size architecture.</span></li>
+        <li>Caching in static vars without invalidation reasoning. <span class="fix">Fix: scope to transaction only.</span></li>
+        <li>Ignoring lock contention (UNABLE_TO_LOCK_ROW) under concurrency. <span class="fix">Fix: order DML, reduce hot-row updates, FOR UPDATE carefully.</span></li>
+        <li>Mixing user-mode and system-mode assumptions in shared services. <span class="fix">Fix: be explicit (User Mode DB ops).</span></li>
+        <li>Over-trusting test isolation when async/callouts involved. <span class="fix">Fix: <code class="inline">Test.startTest/stopTest</code> + mocks.</span></li>
+        <li>Skipping <code class="inline">Security.stripInaccessible()</code> on dynamic data. <span class="fix">Fix: enforce FLS/CRUD for untrusted input.</span></li>
+        <li>Designing for today's data volume only. <span class="fix">Fix: model 10× growth + large-data-volume patterns.</span></li>
+        <li>Letting platform events / async hide failures. <span class="fix">Fix: monitor, alert, dead-letter.</span></li>
+        <li>Assuming governor limits never change. <span class="fix">Fix: re-check release notes each version.</span></li>
+        <li>Believing "more tests" = better; ignoring meaningful assertions/coverage of branches. <span class="fix">Fix: test risk, not lines.</span></li>
+        <li>Putting heavy CPU work in synchronous user transactions. <span class="fix">Fix: offload to async.</span></li>
+        <li>Underestimating metadata/dependency coupling at deploy. <span class="fix">Fix: package boundaries + DevOps gates.</span></li>
+        <li>Reinventing platform features in Apex (rollups, sharing). <span class="fix">Fix: prefer declarative where it fits.</span></li>
+        <li>Ignoring multi-currency/locale edge cases in calculations. <span class="fix">Fix: use Decimal + currency-aware logic.</span></li>
+        <li>Treating Apex as a silver bullet instead of choosing clicks vs code per requirement. <span class="fix">Fix: the decision tree in Phase 7.</span></li>
+      </ol>
+    </section>
+
+    <!-- ===== PHASE 9 ===== -->
+    <section class="phase" id="p9">
+      <div class="phase-head"><span class="phase-num">P09</span>
+        <div><h2>Debugging</h2><div class="sub">Real production failures: cause → identify → fix.</div></div>
+      </div>
+      <div class="tbl"><table>
+        <thead><tr><th>Error</th><th>Why it happens</th><th>How to spot it</th><th>Best fix</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Too many SOQL queries: 101</strong></td><td>Query inside a loop, or many triggers each querying.</td><td>Debug log shows 100+ SOQL; <code>LimitException</code>.</td><td>Bulkify: query once into a Map before loops; consolidate triggers.</td></tr>
+          <tr><td><strong>Too many DML statements: 151</strong></td><td>DML inside a loop.</td><td>Stack trace at DML line in a loop.</td><td>Collect records, single DML after the loop.</td></tr>
+          <tr><td><strong>Apex CPU time limit exceeded</strong></td><td>Nested loops / heavy logic; too much sync work.</td><td>No specific line — total compute crosses 10s.</td><td>Map-based lookups; offload to async/Batch.</td></tr>
+          <tr><td><strong>Apex heap size too large</strong></td><td>Loading too many records/big strings into memory.</td><td>Heap grows toward 6/12&nbsp;MB.</td><td>Query less; use SOQL for-loop (chunks 200); process in Batch.</td></tr>
+          <tr><td><strong>MIXED_DML_OPERATION</strong></td><td>Setup + non-setup objects in one transaction (e.g. User + Account).</td><td>Exception names both objects.</td><td>Separate transactions, or do one via <code>@future</code>.</td></tr>
+          <tr><td><strong>Maximum trigger depth exceeded</strong></td><td>Trigger updates a record that re-fires the trigger (recursion).</td><td>Depth = 16 in log.</td><td>Static recursion guard / processed-Id set.</td></tr>
+          <tr><td><strong>UNABLE_TO_LOCK_ROW</strong></td><td>Two transactions update the same/parent row at once.</td><td>Intermittent under load; parent record contention.</td><td>Order DML, reduce shared-row updates, retry, FOR UPDATE judiciously.</td></tr>
+          <tr><td><strong>NullPointerException</strong></td><td>Calling a method/field on a null reference.</td><td>"Attempt to de-reference a null object."</td><td>Null-check; safe navigation <code>?.</code>; initialize collections.</td></tr>
+          <tr><td><strong>System.LimitException callouts</strong></td><td>Callout after DML, or callout from trigger sync.</td><td>"You have uncommitted work pending."</td><td>Do callouts before DML or in async context.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h4>Your debugging toolkit</h4>
+      <ul>
+        <li><strong>Debug Logs</strong> + <strong>Developer Console</strong> — set log levels, read the execution tree, find the offending line.</li>
+        <li><code class="inline">System.debug()</code> and the <strong>Limits</strong> class (<code class="inline">Limits.getQueries()</code>, <code class="inline">Limits.getCpuTime()</code>) to print usage at checkpoints.</li>
+        <li><strong>Checkpoints</strong> in Dev Console to inspect heap/variable state at a line.</li>
+        <li><strong>Apex Replay Debugger</strong> (VS Code) — step through a log like a real debugger.</li>
+        <li><strong>EVENT MONITORING / Apex Exception emails</strong> for production signal.</li>
+      </ul>
+    </section>
+
+    <!-- ===== PHASE 10 ===== -->
+    <section class="phase" id="p10">
+      <div class="phase-head"><span class="phase-num">P10</span>
+        <div><h2>Performance Optimization</h2><div class="sub">Bad → better → best → architect, with the metrics that move.</div></div>
+      </div>
+      <p>One worked example: "set each Contact's <code class="inline">Description</code> to its Account's Industry."</p>
+
+      <h4>❌ Bad — SOQL in a loop (fails at scale)</h4>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">bad.apex</span></div><code><span class="kw">for</span> (<span class="ty">Contact</span> c : <span class="ty">Trigger</span>.<span class="kw">new</span>) {
+    <span class="ty">Account</span> a = [<span class="kw">SELECT</span> Industry <span class="kw">FROM</span> Account <span class="kw">WHERE</span> Id = :c.AccountId]; <span class="cm">// 1 query EACH</span>
+    c.Description = a.Industry;
+}</code></pre>
+      <p><span style="color:var(--red)"><strong>SOQL: N queries</strong></span> → dies at 101 records.</p>
+
+      <h4>◐ Better — query once into a Map</h4>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">better.apex</span></div><code><span class="ty">Set</span>&lt;<span class="ty">Id</span>&gt; acctIds = <span class="kw">new</span> <span class="ty">Set</span>&lt;<span class="ty">Id</span>&gt;();
+<span class="kw">for</span> (<span class="ty">Contact</span> c : <span class="ty">Trigger</span>.<span class="kw">new</span>) acctIds.<span class="fn2">add</span>(c.AccountId);
+
+<span class="ty">Map</span>&lt;<span class="ty">Id</span>,<span class="ty">Account</span>&gt; byId = <span class="kw">new</span> <span class="ty">Map</span>&lt;<span class="ty">Id</span>,<span class="ty">Account</span>&gt;([
+    <span class="kw">SELECT</span> Industry <span class="kw">FROM</span> Account <span class="kw">WHERE</span> Id <span class="kw">IN</span> :acctIds]);   <span class="cm">// 1 query total</span>
+
+<span class="kw">for</span> (<span class="ty">Contact</span> c : <span class="ty">Trigger</span>.<span class="kw">new</span>) {
+    <span class="kw">if</span> (byId.<span class="fn2">containsKey</span>(c.AccountId))
+        c.Description = byId.<span class="fn2">get</span>(c.AccountId).Industry;
+}</code></pre>
+      <p><span style="color:var(--green)"><strong>SOQL: 1 query</strong></span>, Map gives O(1) lookups → CPU stays low.</p>
+
+      <h4>✅ Best practice — handler + before-context (no extra DML)</h4>
+      <p>Put this in a <code class="inline">ContactTriggerHandler</code> called from one trigger, in <code class="inline">before insert/update</code> so setting <code class="inline">c.Description</code> needs <strong>zero DML</strong>. Add null-safety and only touch changed records.</p>
+
+      <h4>▲ Architect-level — scale &amp; maintainability</h4>
+      <ul>
+        <li>For millions of rows (back-fill), run it as <strong>Batch Apex</strong> (chunks of 200, fresh limits per chunk).</li>
+        <li>Make the field mapping <strong>Custom Metadata-driven</strong> so admins change rules without redeploying.</li>
+        <li>Decide clicks-vs-code: a simple field copy might be a <strong>Flow</strong>; reserve Apex for genuine complexity.</li>
+      </ul>
+
+      <div class="tbl"><table>
+        <thead><tr><th>Metric</th><th>Bad</th><th>Better</th><th>Architect</th></tr></thead>
+        <tbody>
+          <tr><td>SOQL</td><td>N (fails)</td><td>1</td><td>1 / chunk</td></tr>
+          <tr><td>DML</td><td>via reload</td><td>0 (before)</td><td>0–1 / chunk</td></tr>
+          <tr><td>CPU</td><td>High</td><td>Low</td><td>Low, bounded</td></tr>
+          <tr><td>Scalability</td><td>~100 rows</td><td>~10k rows</td><td>Millions</td></tr>
+          <tr><td>Maintainability</td><td>Poor</td><td>OK</td><td>Config-driven</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ===== PHASE 11 ===== -->
+    <section class="phase" id="p11">
+      <div class="phase-head"><span class="phase-num">P11</span>
+        <div><h2>Security</h2><div class="sub">CRUD, FLS, sharing, modes — and where beginners slip.</div></div>
+      </div>
+
+      <p><strong>Critical default to internalize:</strong> Apex runs in <strong>system mode</strong> by default — it ignores the running user's object/field/record permissions. That's powerful and dangerous. You must opt back into security explicitly.</p>
+
+      <div class="tbl"><table>
+        <thead><tr><th>Control</th><th>Protects</th><th>How</th></tr></thead>
+        <tbody>
+          <tr><td><strong>CRUD</strong></td><td>Object access (can user Read/Create/Edit/Delete this object?)</td><td><code>Schema.sObjectType.Account.isAccessible()</code> etc., or User Mode.</td></tr>
+          <tr><td><strong>FLS</strong></td><td>Field access (which fields can the user see/edit?)</td><td><code>isAccessible()/isUpdateable()</code>, <code>WITH SECURITY_ENFORCED</code>, <code>stripInaccessible()</code>.</td></tr>
+          <tr><td><strong>Sharing</strong></td><td>Record access (which rows can the user see?)</td><td><code>with sharing</code> keyword; ownership/role/sharing rules.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h4>The sharing keywords</h4>
+      <div class="kv">
+        <dt>with sharing</dt><dd>Enforce the running user's record-sharing rules. Use for anything touching user-visible data.</dd>
+        <dt>without sharing</dt><dd>Ignore sharing (run as system). Use sparingly &amp; deliberately (e.g. a controlled admin operation).</dd>
+        <dt>inherited sharing</dt><dd>Take the sharing mode of whoever calls this class. Safe default for utility/service classes.</dd>
+      </div>
+
+      <h4>User Mode vs System Mode (modern way)</h4>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">user-mode.apex</span></div><code><span class="cm">// Enforce the user's CRUD + FLS + sharing on the DB operation itself</span>
+<span class="ty">List</span>&lt;<span class="ty">Account</span>&gt; accs = [
+    <span class="kw">SELECT</span> Id, Name <span class="kw">FROM</span> Account <span class="kw">WITH</span> <span class="ty">USER_MODE</span>
+];
+
+<span class="ty">Database</span>.<span class="fn2">insert</span>(newAccts, <span class="ty">AccessLevel</span>.USER_MODE);</code></pre>
+
+      <h4>Defensive enforcement on untrusted/dynamic data</h4>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">strip.apex</span></div><code><span class="ty">SObjectAccessDecision</span> d = <span class="ty">Security</span>.<span class="fn2">stripInaccessible</span>(
+        <span class="ty">AccessType</span>.READABLE, accounts);
+<span class="ty">List</span>&lt;<span class="ty">Account</span>&gt; safe = d.<span class="fn2">getRecords</span>();  <span class="cm">// fields user can't see are removed</span></code></pre>
+
+      <div class="call trap">
+        <div class="ct">✕ Where beginners get burned</div>
+        <p>Building an LWC/Aura/REST endpoint backed by Apex and forgetting that <strong>system mode bypasses everything</strong> — so a low-privilege user can read fields they should never see. Default to <code class="inline">with sharing</code>, enforce FLS (<code class="inline">USER_MODE</code> / <code class="inline">stripInaccessible</code>), and never trust client-supplied field lists. Topic 05's security section goes deeper.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 12 ===== -->
+    <section class="phase" id="p12">
+      <div class="phase-head"><span class="phase-num">P12</span>
+        <div><h2>Interview Preparation</h2><div class="sub">By level — click each to reveal a model answer.</div></div>
+      </div>
+
+      <h4>Beginner</h4>
+      <details><summary><span class="q">B1</span>What is Apex and where does it run?</summary><div class="ans"><p>A proprietary, strongly-typed, object-oriented, Java-like language that runs <strong>only on the Salesforce (Lightning) Platform</strong>, server-side, alongside the database. It's compiled at save time and executed by the platform's runtime engine under governor limits.</p></div></details>
+      <details><summary><span class="q">B2</span>How is Apex different from Java?</summary><div class="ans"><p>Familiar syntax, but: SOQL/DML are built into the language; it's multi-tenant and governed (hard limits on SOQL/DML/CPU/heap); compiled at save → bytecode stored as metadata; runs only on Salesforce; single quotes for strings; <code class="inline">==</code> is case-insensitive for Strings.</p></div></details>
+      <details><summary><span class="q">B3</span>When should you use Apex instead of a Flow?</summary><div class="ans"><p>When clicks can't express it: complex logic, external callouts, bulk/async processing, advanced transaction control. Prefer declarative tools when they suffice (cheaper to maintain).</p></div></details>
+
+      <h4>Intermediate</h4>
+      <details><summary><span class="q">I1</span>Explain compile time vs run time for Apex.</summary><div class="ans"><p>Compile time = at save/deploy; parses syntax, resolves references, produces bytecode stored as metadata. Run time = when an event/call fires; interprets bytecode, enforces governor limits, throws runtime errors. Deleting a referenced field breaks compilation, not just runtime.</p></div></details>
+      <details><summary><span class="q">I2</span>Why does Apex have governor limits?</summary><div class="ans"><p>Because it's multi-tenant: many companies share the same servers. Limits prevent one tenant's runaway code from starving others ("noisy neighbor"). Salesforce can enforce them precisely because it owns the entire language stack.</p></div></details>
+      <details><summary><span class="q">I3</span>Sync vs async — name the differences in limits.</summary><div class="ans"><p>Async (future/queueable/batch/scheduled) runs in a separate context with higher limits: e.g. SOQL 200 vs 100, CPU 60s vs 10s, heap 12MB vs 6MB. Used for callouts, heavy compute, and large volumes.</p></div></details>
+
+      <h4>Senior Developer</h4>
+      <details><summary><span class="q">S1</span>Walk through the Order of Execution and where triggers sit.</summary><div class="ans"><p>Old record load → field overwrite → system validation → before-save flows → <strong>before triggers</strong> → validation/duplicate rules → save (not committed) → <strong>after triggers</strong> → assignment/auto-response → workflow (field updates re-fire before/after once) → after-save flows/processes → roll-ups (parent re-runs pipeline) → sharing recal_ → <strong>commit</strong> → post-commit (email, async enqueued).</p></div></details>
+      <details><summary><span class="q">S2</span>How do you prevent recursive triggers?</summary><div class="ans"><p>Static variable (boolean flag or a <code class="inline">Set&lt;Id&gt;</code> of processed records) in a handler, since statics persist for the transaction. Combine with a trigger framework that controls re-entry. Account for workflow field-update re-fires.</p></div></details>
+      <details><summary><span class="q">S3</span>Why is "limits are per transaction, not per trigger" important?</summary><div class="ans"><p>All triggers, flows, and roll-ups invoked by one save share the same limit counters and transaction. A single object update can cascade through many automations; design assuming the whole chain shares 100 SOQL / 150 DML, etc.</p></div></details>
+
+      <h4>Lead / Architect</h4>
+      <details><summary><span class="q">A1</span>Describe Salesforce's multi-tenant architecture and Apex's role in it.</summary><div class="ans"><p>Single codebase + shared infrastructure serving many tenants; metadata-driven runtime materializes each org from metadata; data stored in shared tables partitioned by OrgID. Apex is the controlled custom-code layer — Salesforce designed it (parser/compiler/runtime) so tenant code can run on shared hardware safely, with the governor meter embedded in the interpreter.</p></div></details>
+      <details><summary><span class="q">A2</span>When do you choose Apex vs Flow vs managed package vs integration?</summary><div class="ans"><p>Flow for declarative/admin-maintainable logic; Apex for complex/bulk/async/callout/transactional needs; managed packages for reusable distributable IP; middleware (MuleSoft/events) for cross-system orchestration to keep org transactions lean. Govern with architecture standards + DevOps gates.</p></div></details>
+      <details><summary><span class="q">A3 · Scenario</span>A nightly job updating 5M records times out. What's your design?</summary><div class="ans"><p>Batch Apex (scope 200, fresh limits per chunk), idempotent &amp; restartable, with checkpoints/logging; consider Batch chaining or Platform Events for orchestration; selective queries on indexed fields to avoid full scans (large-data-volume patterns); monitor with custom logs/alerts; offload callouts and avoid synchronous user impact.</p></div></details>
+      <details><summary><span class="q">A4 · Production</span>Intermittent UNABLE_TO_LOCK_ROW in a high-volume integration. Diagnose.</summary><div class="ans"><p>Concurrent transactions updating the same parent/shared rows. Fix: serialize/order DML, reduce hot-row contention, batch by parent, add retry with backoff, use <code class="inline">FOR UPDATE</code> deliberately, and re-architect so unrelated updates don't collide on the same record.</p></div></details>
+    </section>
+
+    <!-- ===== PHASE 13 ===== -->
+    <section class="phase" id="p13">
+      <div class="phase-head"><span class="phase-num">P13</span>
+        <div><h2>Real Salesforce Project Scenarios</h2><div class="sub">Where "what is Apex" surfaces across the product.</div></div>
+      </div>
+      <div class="tbl"><table>
+        <thead><tr><th>Area</th><th>Apex's role / why code over clicks</th></tr></thead>
+        <tbody>
+          <tr><td>Lead Conversion</td><td>Custom mapping &amp; post-convert logic via triggers/handlers beyond standard mapping.</td></tr>
+          <tr><td>Opportunity</td><td>Stage-gated validations, complex amount/forecast logic, CPQ hooks.</td></tr>
+          <tr><td>Case / Service Cloud</td><td>Auto-routing, SLA/entitlement logic, escalation beyond declarative limits.</td></tr>
+          <tr><td>Order / CPQ</td><td>Pricing, discount approval logic, product rules requiring computation.</td></tr>
+          <tr><td>Financial Services Cloud</td><td>Onboarding orchestration (KYC/AML/EDD), household roll-ups, compliance audit trails.</td></tr>
+          <tr><td>Experience Cloud</td><td>Apex controllers behind community pages; <strong>with sharing</strong> + FLS critical for external users.</td></tr>
+          <tr><td>Platform Events</td><td>Apex publishers/subscribers for event-driven, decoupled processing.</td></tr>
+          <tr><td>Integrations (REST/SOAP)</td><td>Apex REST/SOAP services (inbound) and HTTP callouts (outbound), usually async.</td></tr>
+          <tr><td>Batch / Scheduled / Queueable</td><td>The async backbone for volume, scheduling, and chaining.</td></tr>
+          <tr><td>LWC / Aura</td><td><code>@AuraEnabled</code> Apex methods supply data/actions to the UI (client calls server).</td></tr>
+          <tr><td>Flows</td><td>Invocable Apex (<code>@InvocableMethod</code>) lets a Flow call Apex for the hard parts.</td></tr>
+          <tr><td>Approval Processes</td><td>Apex can submit/approve programmatically and react to approval steps.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="call arch"><div class="ct">▲ Mental model</div><p>Apex is the connective tissue: UI calls it, automation triggers it, integrations expose/consume it, and async runs it at scale. "What is Apex" is foundational precisely because <em>everything</em> eventually routes through it.</p></div>
+    </section>
+
+    <!-- ===== PHASE 14 ===== -->
+    <section class="phase" id="p14">
+      <div class="phase-head"><span class="phase-num">P14</span>
+        <div><h2>Best Practices</h2><div class="sub">The rule — and the why behind it.</div></div>
+      </div>
+      <div class="tbl"><table>
+        <thead><tr><th>Best practice</th><th>Why it exists</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Always bulkify</strong> (no SOQL/DML in loops)</td><td>Triggers fire on up to 200 records and limits are per-transaction; loops multiply operations into limit failures.</td></tr>
+          <tr><td><strong>One trigger per object</strong> + handler class</td><td>Predictable execution order; logic is testable/reusable; avoids conflicting triggers.</td></tr>
+          <tr><td><strong>Logic in service/handler classes</strong>, not trigger bodies</td><td>Separation of concerns; unit-testable; reusable from Flow/LWC/REST.</td></tr>
+          <tr><td><strong>Control recursion</strong> (static guards)</td><td>Cascading updates re-enter triggers; prevents runaway loops and depth errors.</td></tr>
+          <tr><td><strong>Defensive null handling</strong></td><td>NPEs are the most common runtime failure; data is often incomplete.</td></tr>
+          <tr><td><strong>Enforce security</strong> (with sharing + FLS/CRUD)</td><td>Apex defaults to system mode; without enforcement you leak data.</td></tr>
+          <tr><td><strong>Meaningful tests</strong> (assert, bulk, negative)</td><td>75% coverage is a deploy gate, not a quality bar; asserts catch regressions.</td></tr>
+          <tr><td><strong>Externalize config</strong> (Custom Metadata)</td><td>Avoids hardcoding; lets admins change behavior without code deploys.</td></tr>
+          <tr><td><strong>Async for callouts &amp; volume</strong></td><td>Callouts can't run after DML synchronously; async has higher limits and protects UX.</td></tr>
+          <tr><td><strong>Prefer declarative when sufficient</strong></td><td>Lower maintenance cost; reserve Apex for genuine complexity.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ===== PHASE 15 ===== -->
+    <section class="phase" id="p15">
+      <div class="phase-head"><span class="phase-num">P15</span>
+        <div><h2>Hidden Details &amp; Traps</h2><div class="sub">Quirks the docs barely mention — exam, interview, production.</div></div>
+      </div>
+      <ul>
+        <li><strong>Apex <code class="inline">==</code> is case-insensitive for Strings.</strong> <code class="inline">'ABC' == 'abc'</code> is <code class="inline">true</code>. Trips up developers from every other language. Use <code class="inline">.equals()</code> for case-sensitive comparison. <span style="color:var(--red)">(Exam + interview trap.)</span></li>
+        <li><strong>Static variables persist for the whole transaction</strong>, not just a method — the canonical recursion-guard mechanism, but also a source of surprising shared state.</li>
+        <li><strong>Compilation is at save, but ALL Apex in your org must compile</strong> when you deploy changes (and during major upgrades) — a hidden dependency can block deployments.</li>
+        <li><strong>Workflow field updates re-fire before/after update triggers once.</strong> A "single save" can run your update trigger twice; design for it.</li>
+        <li><strong>Roll-up summary updates make the parent run the <em>entire</em> order of execution</strong> — cascades you didn't write can blow limits.</li>
+        <li><strong>Limits are per execution context, and async resets them</strong> — but async is not infinite; there are caps on async invocations per 24h.</li>
+        <li><strong>Governor <code class="inline">LimitException</code> can't be caught</strong> to "keep going" — once thrown, the transaction is dead. You can't try/catch your way past a real limit.</li>
+        <li><strong>Test methods can't make real callouts or see org data by default</strong> — you mock callouts (<code class="inline">HttpCalloutMock</code>) and create test data; behavior differs from runtime.</li>
+        <li><strong>15-char vs 18-char Ids:</strong> 15 is case-sensitive, 18 is case-safe. Comparisons/merges go wrong if you mix them.</li>
+        <li><strong>Apex strings/dates are locale &amp; timezone sensitive</strong> in formatting — a frequent source of "works for me" bugs across regions.</li>
+        <li><strong>Order among multiple triggers on the same object is undefined</strong> — never rely on it; consolidate.</li>
+        <li><strong>Heap can blow up silently</strong> from accumulating debug strings or large maps — not just from queries.</li>
+      </ul>
+    </section>
+
+    <!-- ===== PHASE 16 ===== -->
+    <section class="phase faq" id="p16">
+      <div class="phase-head"><span class="phase-num">P16</span>
+        <div><h2>50 FAQs</h2><div class="sub">Fast answers. Expand any question.</div></div>
+      </div>
+
+      <details><summary><span class="q">1</span>Is Apex like Java?</summary><div class="ans"><p>Syntactically yes (Java-like), but it's proprietary, multi-tenant, governed, and runs only on Salesforce with SOQL/DML built in.</p></div></details>
+      <details><summary><span class="q">2</span>Can I run Apex outside Salesforce?</summary><div class="ans"><p>No. It only executes on the Salesforce platform.</p></div></details>
+      <details><summary><span class="q">3</span>When is Apex compiled?</summary><div class="ans"><p>At save/deploy time into bytecode stored as metadata; not at runtime.</p></div></details>
+      <details><summary><span class="q">4</span>What is a governor limit?</summary><div class="ans"><p>A per-transaction cap (SOQL, DML, CPU, heap, etc.) protecting shared multi-tenant resources.</p></div></details>
+      <details><summary><span class="q">5</span>Why are there governor limits?</summary><div class="ans"><p>Multi-tenancy — to stop one org's code from harming others on shared hardware.</p></div></details>
+      <details><summary><span class="q">6</span>Sync vs async limits?</summary><div class="ans"><p>Async has higher limits (e.g. SOQL 200, CPU 60s, heap 12MB) and runs in the background.</p></div></details>
+      <details><summary><span class="q">7</span>What is SOQL?</summary><div class="ans"><p>Salesforce Object Query Language — built into Apex to query records; written in <code class="inline">[ ]</code>.</p></div></details>
+      <details><summary><span class="q">8</span>What is DML?</summary><div class="ans"><p>Data Manipulation Language — insert/update/delete/upsert/undelete operations on records.</p></div></details>
+      <details><summary><span class="q">9</span>What's a trigger?</summary><div class="ans"><p>Apex that runs automatically before/after records are inserted/updated/deleted/undeleted.</p></div></details>
+      <details><summary><span class="q">10</span>Before vs after trigger?</summary><div class="ans"><p>Before: edit the record in memory (no DML). After: record is saved (read-only here; DML needed to change others).</p></div></details>
+      <details><summary><span class="q">11</span>What is bulkification?</summary><div class="ans"><p>Writing code that handles many records at once (no SOQL/DML in loops) so it survives 200-record triggers.</p></div></details>
+      <details><summary><span class="q">12</span>What's an execution context?</summary><div class="ans"><p>One bounded unit of work where limits are counted and a single transaction lives. (Deep-dive: Topic 05.)</p></div></details>
+      <details><summary><span class="q">13</span>What is a transaction in Apex?</summary><div class="ans"><p>All-or-nothing boundary; an unhandled exception rolls back all DML in it.</p></div></details>
+      <details><summary><span class="q">14</span>What's the heap?</summary><div class="ans"><p>Memory for objects in a request; capped at 6MB sync / 12MB async.</p></div></details>
+      <details><summary><span class="q">15</span>What's CPU time?</summary><div class="ans"><p>Compute time on Salesforce servers (not DB/callout wait); 10s sync / 60s async.</p></div></details>
+      <details><summary><span class="q">16</span>What is anonymous Apex?</summary><div class="ans"><p>A one-off script run via Developer Console/Execute Anonymous; not stored as a class.</p></div></details>
+      <details><summary><span class="q">17</span>What is a class vs a trigger?</summary><div class="ans"><p>A class is reusable logic you call; a trigger is event-bound code on an object that usually calls a class.</p></div></details>
+      <details><summary><span class="q">18</span>What is <code class="inline">with sharing</code>?</summary><div class="ans"><p>Run respecting the user's record-level sharing rules. Default Apex ignores them (system mode).</p></div></details>
+      <details><summary><span class="q">19</span>Does Apex enforce field security by default?</summary><div class="ans"><p>No — you must enforce CRUD/FLS explicitly (USER_MODE, WITH SECURITY_ENFORCED, stripInaccessible).</p></div></details>
+      <details><summary><span class="q">20</span>What is a bind variable?</summary><div class="ans"><p><code class="inline">:var</code> safely injects an Apex variable into SOQL, preventing injection.</p></div></details>
+      <details><summary><span class="q">21</span>What types does Apex have?</summary><div class="ans"><p>Primitives (Integer, String, Boolean, Decimal, Date…), sObjects, collections (List/Set/Map), and custom classes.</p></div></details>
+      <details><summary><span class="q">22</span>List vs Set vs Map?</summary><div class="ans"><p>List = ordered, allows dupes; Set = unique, unordered; Map = key→value lookups (O(1)).</p></div></details>
+      <details><summary><span class="q">23</span>Why Decimal not Double for money?</summary><div class="ans"><p>Decimal avoids floating-point rounding errors in currency math.</p></div></details>
+      <details><summary><span class="q">24</span>What is <code class="inline">Trigger.new</code>?</summary><div class="ans"><p>The list of records being processed in the trigger (new versions).</p></div></details>
+      <details><summary><span class="q">25</span>What is <code class="inline">Trigger.old</code>?</summary><div class="ans"><p>Previous values (update/delete only); null on insert.</p></div></details>
+      <details><summary><span class="q">26</span>What is a NullPointerException?</summary><div class="ans"><p>De-referencing a null object; fix with null checks / safe navigation <code class="inline">?.</code>.</p></div></details>
+      <details><summary><span class="q">27</span>What is MixedDMLException?</summary><div class="ans"><p>Modifying setup (e.g. User) and non-setup (e.g. Account) objects in one transaction; separate or use @future.</p></div></details>
+      <details><summary><span class="q">28</span>What is recursion in triggers?</summary><div class="ans"><p>A trigger causing an update that re-fires itself; control with static guards.</p></div></details>
+      <details><summary><span class="q">29</span>How much test coverage is required?</summary><div class="ans"><p>75% org-wide to deploy to production — but assertions matter more than the number.</p></div></details>
+      <details><summary><span class="q">30</span>What is <code class="inline">Test.startTest/stopTest</code>?</summary><div class="ans"><p>Resets limits between them and forces async to run before assertions in tests.</p></div></details>
+      <details><summary><span class="q">31</span>Future vs Queueable?</summary><div class="ans"><p>Queueable is newer: supports chaining, complex types, and a job Id; prefer it over @future.</p></div></details>
+      <details><summary><span class="q">32</span>What is Batch Apex?</summary><div class="ans"><p>Processes large data in chunks (default 200), each chunk a fresh transaction with fresh limits.</p></div></details>
+      <details><summary><span class="q">33</span>What is Scheduled Apex?</summary><div class="ans"><p>Runs Apex on a schedule via <code class="inline">Schedulable</code> + cron expression.</p></div></details>
+      <details><summary><span class="q">34</span>Can Apex call external systems?</summary><div class="ans"><p>Yes, via HTTP/web-service callouts — typically async; not after DML synchronously.</p></div></details>
+      <details><summary><span class="q">35</span>What is <code class="inline">@AuraEnabled</code>?</summary><div class="ans"><p>Marks an Apex method callable from LWC/Aura components.</p></div></details>
+      <details><summary><span class="q">36</span>What is <code class="inline">@InvocableMethod</code>?</summary><div class="ans"><p>Lets a Flow/Process call an Apex method.</p></div></details>
+      <details><summary><span class="q">37</span>Are static variables shared across users?</summary><div class="ans"><p>No — they're per execution context/transaction, not global across requests.</p></div></details>
+      <details><summary><span class="q">38</span>Is <code class="inline">==</code> case-sensitive for Strings?</summary><div class="ans"><p>No, it's case-insensitive in Apex; use <code class="inline">.equals()</code> for case-sensitive checks.</p></div></details>
+      <details><summary><span class="q">39</span>15 vs 18-char Id?</summary><div class="ans"><p>15 is case-sensitive; 18 is case-insensitive-safe. Don't mix them in comparisons.</p></div></details>
+      <details><summary><span class="q">40</span>What is metadata here?</summary><div class="ans"><p>The blueprint of your org (objects, fields, code) stored as data the runtime engine reads.</p></div></details>
+      <details><summary><span class="q">41</span>What is multi-tenancy?</summary><div class="ans"><p>One software instance + shared infrastructure serving many isolated customers (tenants).</p></div></details>
+      <details><summary><span class="q">42</span>Can I catch a governor LimitException?</summary><div class="ans"><p>Not to continue — once a real limit is hit the transaction ends.</p></div></details>
+      <details><summary><span class="q">43</span>What is partial DML success?</summary><div class="ans"><p><code class="inline">Database.insert(list,false)</code> allows some records to fail; inspect <code class="inline">SaveResult</code>.</p></div></details>
+      <details><summary><span class="q">44</span>What's a SOQL for-loop?</summary><div class="ans"><p>Iterates query results in chunks of 200, reducing heap for large queries.</p></div></details>
+      <details><summary><span class="q">45</span>What is UNABLE_TO_LOCK_ROW?</summary><div class="ans"><p>Concurrent transactions contending on the same/parent row; reduce contention &amp; order DML.</p></div></details>
+      <details><summary><span class="q">46</span>Can Apex run on save AND on schedule?</summary><div class="ans"><p>Yes — triggers (on data changes), schedulable (timed), queueable/batch (async), controllers (UI).</p></div></details>
+      <details><summary><span class="q">47</span>Does Apex support inheritance/interfaces?</summary><div class="ans"><p>Yes — classes, inheritance, interfaces, virtual/abstract, enums, generics-style collections.</p></div></details>
+      <details><summary><span class="q">48</span>What logs do I use to debug?</summary><div class="ans"><p>Debug Logs + Developer Console, Limits class, checkpoints, and the Apex Replay Debugger.</p></div></details>
+      <details><summary><span class="q">49</span>Clicks or code — how to decide?</summary><div class="ans"><p>Use the decision tree (Phase 7): declarative if it suffices; Apex for complexity/bulk/async/callouts.</p></div></details>
+      <details><summary><span class="q">50</span>What should I learn right after this?</summary><div class="ans"><p>Multi-tenant architecture → Governor Limits → Apex Compilation → Execution Context (the next four topics).</p></div></details>
+    </section>
+
+    <!-- ===== PHASE 17 ===== -->
+    <section class="phase" id="p17">
+      <div class="phase-head"><span class="phase-num">P17</span>
+        <div><h2>Knowledge Check</h2><div class="sub">Attempt first — solutions are collapsed. 20 MCQ · 10 coding · 10 scenario · 5 debug · 5 architecture.</div></div>
+      </div>
+
+      <h3>20 MCQs</h3>
+      <details><summary><span class="q">MCQ 1</span>Apex is compiled… (a) at runtime (b) at save/deploy (c) never (d) in the browser</summary><div class="ans"><p><strong>(b)</strong> — at save/deploy into bytecode stored as metadata.</p></div></details>
+      <details><summary><span class="q">MCQ 2</span>Sync SOQL limit per transaction? (a) 50 (b) 100 (c) 150 (d) 200</summary><div class="ans"><p><strong>(b) 100</strong> (async = 200).</p></div></details>
+      <details><summary><span class="q">MCQ 3</span>Sync DML statement limit? (a) 100 (b) 150 (c) 200 (d) 10,000</summary><div class="ans"><p><strong>(b) 150</strong>. (10,000 is records processed.)</p></div></details>
+      <details><summary><span class="q">MCQ 4</span>Sync CPU limit? (a) 6s (b) 10s (c) 60s (d) 10min</summary><div class="ans"><p><strong>(b) 10s</strong> sync / 60s async.</p></div></details>
+      <details><summary><span class="q">MCQ 5</span>Sync heap limit? (a) 3MB (b) 6MB (c) 12MB (d) 15MB</summary><div class="ans"><p><strong>(b) 6MB</strong> sync / 12MB async.</p></div></details>
+      <details><summary><span class="q">MCQ 6</span><code class="inline">'ABC' == 'abc'</code> returns? (a) true (b) false (c) error (d) null</summary><div class="ans"><p><strong>(a) true</strong> — Apex String <code class="inline">==</code> is case-insensitive.</p></div></details>
+      <details><summary><span class="q">MCQ 7</span>Best type for currency? (a) Double (b) Integer (c) Decimal (d) Long</summary><div class="ans"><p><strong>(c) Decimal</strong>.</p></div></details>
+      <details><summary><span class="q">MCQ 8</span>Where can you edit a record without DML? (a) after insert (b) before insert (c) after update (d) nowhere</summary><div class="ans"><p><strong>(b) before insert</strong> (before triggers edit in memory).</p></div></details>
+      <details><summary><span class="q">MCQ 9</span>Governor limits are counted per… (a) trigger (b) method (c) transaction/context (d) org</summary><div class="ans"><p><strong>(c) transaction/execution context.</strong></p></div></details>
+      <details><summary><span class="q">MCQ 10</span><code class="inline">Trigger.old</code> is null on? (a) update (b) delete (c) insert (d) undelete</summary><div class="ans"><p><strong>(c) insert.</strong></p></div></details>
+      <details><summary><span class="q">MCQ 11</span>Apex runs in which mode by default? (a) user (b) system (c) guest (d) read-only</summary><div class="ans"><p><strong>(b) system mode</strong> — bypasses CRUD/FLS/sharing unless enforced.</p></div></details>
+      <details><summary><span class="q">MCQ 12</span>Which is newer &amp; supports chaining? (a) @future (b) Queueable (c) Workflow (d) Trigger</summary><div class="ans"><p><strong>(b) Queueable.</strong></p></div></details>
+      <details><summary><span class="q">MCQ 13</span>Required org-wide test coverage to deploy? (a) 50% (b) 75% (c) 90% (d) 100%</summary><div class="ans"><p><strong>(b) 75%.</strong></p></div></details>
+      <details><summary><span class="q">MCQ 14</span>Batch Apex default scope size? (a) 100 (b) 200 (c) 1000 (d) 2000</summary><div class="ans"><p><strong>(b) 200.</strong></p></div></details>
+      <details><summary><span class="q">MCQ 15</span>SOQL is embedded using? (a) ( ) (b) { } (c) [ ] (d) &lt; &gt;</summary><div class="ans"><p><strong>(c) square brackets.</strong></p></div></details>
+      <details><summary><span class="q">MCQ 16</span>Strings use which quotes? (a) double (b) single (c) backtick (d) any</summary><div class="ans"><p><strong>(b) single quotes.</strong></p></div></details>
+      <details><summary><span class="q">MCQ 17</span>Modifying User + Account in one transaction throws? (a) NPE (b) MixedDML (c) LimitException (d) Lock</summary><div class="ans"><p><strong>(b) MixedDMLException.</strong></p></div></details>
+      <details><summary><span class="q">MCQ 18</span>Static variables live for? (a) one method (b) the transaction (c) forever (d) one user session</summary><div class="ans"><p><strong>(b) the transaction/execution context.</strong></p></div></details>
+      <details><summary><span class="q">MCQ 19</span>Which prevents SOQL injection? (a) string concat (b) bind variable <code class="inline">:var</code> (c) hardcoding (d) try/catch</summary><div class="ans"><p><strong>(b) bind variable.</strong></p></div></details>
+      <details><summary><span class="q">MCQ 20</span>Async Apex SOQL limit? (a) 100 (b) 150 (c) 200 (d) unlimited</summary><div class="ans"><p><strong>(c) 200.</strong></p></div></details>
+
+      <h3>10 Coding Questions</h3>
+      <details><summary><span class="q">C1</span>Write a before-insert trigger defaulting <code class="inline">Account.Rating='Warm'</code> when blank.</summary><div class="ans"><p>See Phase 6 Example 5 — loop <code class="inline">Trigger.new</code>, check <code class="inline">String.isBlank</code>, assign in memory.</p></div></details>
+      <details><summary><span class="q">C2</span>Bulk-safe: set each Contact's Description to its Account's Industry.</summary><div class="ans"><p>See Phase 10 "Better" — collect AccountIds, one Map query, look up in the loop.</p></div></details>
+      <details><summary><span class="q">C3</span>Method returning open-case count for an Account Id.</summary><div class="ans"><p>See Phase 6 Example 4 — aggregate <code class="inline">SELECT count()</code> with a bind variable.</p></div></details>
+      <details><summary><span class="q">C4</span>Add a static recursion guard to a handler.</summary><div class="ans"><p><code class="inline">public static Boolean run = true;</code> → check &amp; set false at entry; reset appropriately.</p></div></details>
+      <details><summary><span class="q">C5</span>Query banks and print names (for-each).</summary><div class="ans"><p>See Phase 6 Example 3.</p></div></details>
+      <details><summary><span class="q">C6</span>Insert 200 Accounts with a single DML.</summary><div class="ans"><p>Build a <code class="inline">List&lt;Account&gt;</code> in a loop, then <code class="inline">insert accList;</code> once.</p></div></details>
+      <details><summary><span class="q">C7</span>Enforce FLS on a returned list.</summary><div class="ans"><p>Use <code class="inline">Security.stripInaccessible(AccessType.READABLE, records).getRecords()</code> (Phase 11).</p></div></details>
+      <details><summary><span class="q">C8</span>Convert a List of Accounts to a Map by Id.</summary><div class="ans"><p><code class="inline">Map&lt;Id,Account&gt; m = new Map&lt;Id,Account&gt;(accList);</code></p></div></details>
+      <details><summary><span class="q">C9</span>Write a Queueable that updates a list of records.</summary><div class="ans"><p>Implement <code class="inline">Queueable</code>, put DML in <code class="inline">execute(QueueableContext)</code>, enqueue with <code class="inline">System.enqueueJob()</code>.</p></div></details>
+      <details><summary><span class="q">C10</span>Test method asserting C3 returns correct count.</summary><div class="ans"><p>Create Account + N open Cases in test, call method, <code class="inline">System.assertEquals(N, result)</code>; use <code class="inline">Test.startTest/stopTest</code>.</p></div></details>
+
+      <h3>10 Scenario Questions</h3>
+      <details><summary><span class="q">SC1</span>A trigger works in sandbox (10 rows) but fails on a 200-row import. Why?</summary><div class="ans"><p>Almost certainly SOQL/DML in a loop hitting limits; bulkify.</p></div></details>
+      <details><summary><span class="q">SC2</span>Users see fields they shouldn't via a community page. Cause?</summary><div class="ans"><p>Apex controller in system mode without FLS/sharing enforcement.</p></div></details>
+      <details><summary><span class="q">SC3</span>A callout in a trigger throws "uncommitted work pending." Fix?</summary><div class="ans"><p>Move callout before DML or to async (@future/Queueable).</p></div></details>
+      <details><summary><span class="q">SC4</span>An update trigger seems to run twice on one save. Why?</summary><div class="ans"><p>A workflow field update re-fires before/after update once.</p></div></details>
+      <details><summary><span class="q">SC5</span>5M-record nightly job times out. Approach?</summary><div class="ans"><p>Batch Apex, selective queries, idempotent/restartable, monitoring (Phase 12 A3).</p></div></details>
+      <details><summary><span class="q">SC6</span>Inserting Users and Accounts together errors. Why?</summary><div class="ans"><p>MixedDML — separate the operations or use @future.</p></div></details>
+      <details><summary><span class="q">SC7</span>A discount calc gives rounding errors. Cause?</summary><div class="ans"><p>Double used for money — switch to Decimal.</p></div></details>
+      <details><summary><span class="q">SC8</span>Trigger updates parent, parent trigger updates child, loops forever. Fix?</summary><div class="ans"><p>Recursion/static guard + processed-Id set; design exit condition.</p></div></details>
+      <details><summary><span class="q">SC9</span>Admin needs to change a threshold weekly. Best design?</summary><div class="ans"><p>Custom Metadata Type read by Apex — no redeploy needed.</p></div></details>
+      <details><summary><span class="q">SC10</span>Should a simple field copy be Apex?</summary><div class="ans"><p>Probably a Flow — reserve Apex for complexity (decision tree, Phase 7).</p></div></details>
+
+      <h3>5 Debugging Exercises</h3>
+      <details><summary><span class="q">D1</span>"Too many SOQL queries: 101" on import. First check?</summary><div class="ans"><p>Find a <code class="inline">SELECT</code> inside a loop in the debug log; refactor to one pre-loop query.</p></div></details>
+      <details><summary><span class="q">D2</span>"Apex CPU time limit exceeded," no single slow line. Likely?</summary><div class="ans"><p>Nested loops (O(n²)); replace inner loop with Map lookups; consider async.</p></div></details>
+      <details><summary><span class="q">D3</span>"Attempt to de-reference a null object." Approach?</summary><div class="ans"><p>Locate the line; add null checks / safe navigation; initialize collections before use.</p></div></details>
+      <details><summary><span class="q">D4</span>"Heap size too large" in a report job. Fix?</summary><div class="ans"><p>Query fewer rows/fields, use SOQL for-loop chunks, or move to Batch.</p></div></details>
+      <details><summary><span class="q">D5</span>Intermittent UNABLE_TO_LOCK_ROW under load. Plan?</summary><div class="ans"><p>Reduce hot-row/parent contention, order DML, retry with backoff, batch by parent (Phase 9).</p></div></details>
+
+      <h3>5 Architecture Problems</h3>
+      <details><summary><span class="q">AP1</span>Design a banking onboarding flow (KYC/AML/EDD) — where does Apex go?</summary><div class="ans"><p>Apex orchestrates stage logic + async callouts to screening APIs; declarative for routing/approvals; Custom Metadata for rules; audit-trail via triggers; async to protect UX and limits.</p></div></details>
+      <details><summary><span class="q">AP2</span>Choose Flow vs Apex vs middleware for a cross-system sync.</summary><div class="ans"><p>Middleware/events for cross-system orchestration; Apex for in-org transactional logic/callouts; Flow for admin-maintainable steps. Keep org transactions lean.</p></div></details>
+      <details><summary><span class="q">AP3</span>Plan trigger architecture for 30 objects across teams.</summary><div class="ans"><p>One trigger per object + handler framework, naming/standards, separation of concerns, recursion control, DevOps test gates.</p></div></details>
+      <details><summary><span class="q">AP4</span>Handle 50M-row processing safely.</summary><div class="ans"><p>Batch (scope tuning), large-data-volume query patterns (indexed/selective), idempotency, chaining/monitoring, async-only.</p></div></details>
+      <details><summary><span class="q">AP5</span>Secure an Experience Cloud Apex API for external users.</summary><div class="ans"><p><code class="inline">with sharing</code>, enforce CRUD/FLS (USER_MODE/stripInaccessible), validate inputs, least-privilege, no system-mode leaks.</p></div></details>
+    </section>
+
+    <!-- ===== PHASE 18 ===== -->
+    <section class="phase" id="p18">
+      <div class="phase-head"><span class="phase-num">P18</span>
+        <div><h2>Hands-on Exercises</h2><div class="sub">Progressive — each mimics real enterprise work.</div></div>
+      </div>
+      <div class="kv">
+        <dt>LEVEL 1 · Beginner</dt><dd>In Execute Anonymous: declare typed variables, run a SOQL query for 5 Accounts, loop and <code class="inline">System.debug</code> their names. Print <code class="inline">Limits.getQueries()</code> before/after.</dd>
+        <dt>LEVEL 2 · Intermediate</dt><dd>Write a <code class="inline">before insert/update</code> trigger on Contact that defaults <code class="inline">Description</code> from the parent Account's Industry — fully bulkified (Map pattern), called from a handler class.</dd>
+        <dt>LEVEL 3 · Advanced</dt><dd>Add a static recursion guard; add a meaningful test class with bulk (200 records), positive, and negative assertions; achieve real coverage with asserts (not just lines).</dd>
+        <dt>LEVEL 4 · Production-level</dt><dd>Convert the Account→Contact back-fill into a <strong>Batch Apex</strong> job (scope 200), make it restartable/idempotent, and log progress. Enforce FLS with <code class="inline">USER_MODE</code>.</dd>
+        <dt>LEVEL 5 · Architect-level</dt><dd>Design a one-trigger-per-object framework + Custom-Metadata-driven field mapping so admins reconfigure behavior without code. Document the clicks-vs-code decision and the limit budget for the transaction.</dd>
+      </div>
+      <div class="call arch"><div class="ct">▲ Do this</div><p>Build Levels 1–3 in a Developer Edition / scratch org today. If you'd like, paste your code back in chat and I'll review it like a senior reviewer — bulkification, security, tests, and architecture.</p></div>
+    </section>
+
+    <!-- ===== PHASE 19 ===== -->
+    <section class="phase" id="p19">
+      <div class="phase-head"><span class="phase-num">P19</span>
+        <div><h2>Revision Notes</h2><div class="sub">One page · mind map · cheat sheet · memorize vs understand.</div></div>
+      </div>
+
+      <h4>One-paragraph summary</h4>
+      <p class="lead">Apex is Salesforce's proprietary, strongly-typed, Java-like, object-oriented language that runs <strong>only</strong> on the platform, server-side, with SOQL/DML built in. It's <strong>compiled at save time</strong> into bytecode stored as metadata and interpreted by the runtime engine. Because Salesforce is <strong>multi-tenant</strong>, every operation is metered by <strong>governor limits</strong> within an <strong>execution context</strong> (one transaction). Default <strong>system mode</strong> means you must enforce security yourself. Master bulkification, the order of execution, and the clicks-vs-code decision, and you can build real enterprise logic safely.</p>
+
+      <h4>Cheat sheet — numbers to memorize</h4>
+      <div class="tbl"><table>
+        <thead><tr><th>Limit</th><th>Sync</th><th>Async</th></tr></thead>
+        <tbody>
+          <tr><td>SOQL queries</td><td>100</td><td>200</td></tr>
+          <tr><td>SOQL rows retrieved</td><td>50,000</td><td>50,000</td></tr>
+          <tr><td>DML statements</td><td>150</td><td>150</td></tr>
+          <tr><td>DML rows processed</td><td>10,000</td><td>10,000</td></tr>
+          <tr><td>CPU time</td><td>10,000 ms</td><td>60,000 ms</td></tr>
+          <tr><td>Heap size</td><td>6 MB</td><td>12 MB</td></tr>
+          <tr><td>Callouts / transaction</td><td>100</td><td>100</td></tr>
+          <tr><td>Transaction max runtime</td><td colspan="2">10 minutes</td></tr>
+          <tr><td>Test coverage to deploy</td><td colspan="2">75% org-wide</td></tr>
+        </tbody>
+      </table></div>
+
+      <h4>Memorize vs Understand</h4>
+      <div class="grid2">
+        <div class="card"><h4>Memorize (facts)</h4><ul>
+          <li>SOQL 100/200 · DML 150 · CPU 10s/60s · Heap 6/12MB</li>
+          <li>Compiled at save → bytecode as metadata</li>
+          <li>String <code class="inline">==</code> is case-insensitive</li>
+          <li>System mode is the default</li>
+          <li>Before edits in memory; after is saved/read-only</li>
+        </ul></div>
+        <div class="card"><h4>Understand (concepts)</h4><ul>
+          <li><em>Why</em> limits exist (multi-tenancy)</li>
+          <li>The order of execution &amp; where triggers fire</li>
+          <li>Transactions: all-or-nothing + commit timing</li>
+          <li>Bulkification as a design default</li>
+          <li>Clicks vs code trade-offs</li>
+        </ul></div>
+      </div>
+
+      <h4>Mind map (compact)</h4>
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">revision.mindmap</span></div><code>  APEX = Salesforce-only · Java-like · OOP · SOQL/DML built in
+    ├─ Compiled at SAVE → bytecode (metadata)
+    ├─ Runs in EXECUTION CONTEXT = 1 transaction
+    │     └─ governed: SOQL/DML/CPU/Heap counters
+    ├─ Multi-tenant → limits exist to protect neighbors
+    ├─ System mode default → YOU enforce CRUD/FLS/sharing
+    └─ Forms: Trigger · Class · Async · Anonymous</code></pre>
+    </section>
+
+    <!-- ===== PHASE 20 ===== -->
+    <section class="phase" id="p20">
+      <div class="phase-head"><span class="phase-num">P20</span>
+        <div><h2>Connections</h2><div class="sub">How "What is Apex" wires into everything else.</div></div>
+      </div>
+      <div class="tbl"><table>
+        <thead><tr><th>Topic</th><th>Connection to Apex foundations</th></tr></thead>
+        <tbody>
+          <tr><td>Triggers</td><td>The most common Apex entry point; live inside the order of execution.</td></tr>
+          <tr><td>Classes</td><td>Where real logic belongs (handlers/services) — keep triggers thin.</td></tr>
+          <tr><td>SOQL / SOSL</td><td>Built-in query languages; bulkification centers on them.</td></tr>
+          <tr><td>DML</td><td>How Apex changes data; limited per transaction.</td></tr>
+          <tr><td>Collections</td><td>List/Set/Map — the tools that make bulkification possible.</td></tr>
+          <tr><td>Exceptions</td><td>Govern transaction rollback; LimitExceptions can't be caught-to-continue.</td></tr>
+          <tr><td>LWC / Aura</td><td>Call Apex via <code class="inline">@AuraEnabled</code> (client → server).</td></tr>
+          <tr><td>Flow</td><td>Calls Apex via <code class="inline">@InvocableMethod</code>; the clicks-vs-code partner.</td></tr>
+          <tr><td>Platform Events</td><td>Apex publishes/subscribes for decoupled processing.</td></tr>
+          <tr><td>Async Apex</td><td>Future/Queueable/Batch/Scheduled — separate contexts, higher limits.</td></tr>
+          <tr><td>Integration</td><td>Apex REST/SOAP services + HTTP callouts.</td></tr>
+          <tr><td>Testing</td><td>Mandatory 75% + meaningful asserts; mocks for callouts.</td></tr>
+          <tr><td>Deployment / DevOps</td><td>All Apex must compile; tests gate releases (CI/CD).</td></tr>
+          <tr><td>Packaging</td><td>Apex bundled into managed/unlocked packages for distribution.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ===== CAPSTONE ===== -->
+    <section class="phase" id="capstone">
+      <div class="phase-head"><span class="phase-num">★</span>
+        <div><h2>End-of-Topic Capstone</h2><div class="sub">The 9-point wrap for "What is Apex."</div></div>
+      </div>
+
+      <h4>1 · Key takeaways</h4>
+      <ul>
+        <li>Apex runs <strong>only on Salesforce</strong>, server-side, with data languages built in.</li>
+        <li>It's <strong>compiled at save</strong> → bytecode stored as metadata.</li>
+        <li>Everything is <strong>governed per transaction</strong> because the platform is <strong>multi-tenant</strong>.</li>
+        <li><strong>System mode is default</strong> — enforce security yourself.</li>
+        <li><strong>Bulkify by default</strong>; know the order of execution; choose clicks vs code deliberately.</li>
+      </ul>
+
+      <h4>2 · Common interview questions</h4>
+      <p>"What is Apex / how is it different from Java?" · "Why governor limits?" · "Compile vs run time?" · "Order of execution &amp; trigger placement?" · "Sync vs async limits?" (Full answers: Phase 12.)</p>
+
+      <h4>3 · Common production problems</h4>
+      <p>Too many SOQL/DML, CPU/heap exceeded, MixedDML, recursion, lock rows, NPE, callout-after-DML. (Diagnoses: Phase 9.)</p>
+
+      <h4>4 · Best practices</h4>
+      <p>Bulkify · one trigger per object + handler · logic in classes · recursion control · null-safety · enforce security · meaningful tests · externalize config · async for callouts/volume · prefer declarative when it fits. (Phase 14.)</p>
+
+      <h4>5 · Cheat sheet</h4>
+      <p>SOQL 100/200 · DML 150 · CPU 10s/60s · Heap 6/12MB · 50k rows · 75% coverage. (Phase 19.)</p>
+
+      <h4>6 · Revision notes</h4>
+      <p>See the one-paragraph summary, mind map, and memorize-vs-understand split in Phase 19.</p>
+
+      <h4>7 · Hands-on assignment</h4>
+      <p>Complete Levels 1–3 in a Developer org (Phase 18). Paste your trigger + handler + test back to me for a senior-level review.</p>
+
+      <h4>8 · Quiz</h4>
+      <p>Phase 17: 20 MCQ + 10 coding + 10 scenario + 5 debug + 5 architecture — solutions are hidden until you expand each.</p>
+
+      <h4>9 · Related topics to learn next</h4>
+      <ol>
+        <li><strong>Salesforce Multi-tenant Architecture</strong> — the "why" behind every limit.</li>
+        <li><strong>Governor Limits</strong> — the full catalog and how to engineer within them.</li>
+        <li><strong>Apex Compilation</strong> — what "compiled to metadata" really involves.</li>
+        <li><strong>Apex Execution Context</strong> — transactions, statics, and the limit lifecycle in depth.</li>
+      </ol>
+
+      <hr class="soft">
+      <p style="text-align:center;">When you're ready to continue, just say the words:</p>
+      <p style="text-align:center;"><span class="next-pill">type &nbsp;<b>"Next Topic"</b>&nbsp; → Multi-tenant Architecture</span></p>
+    </section>
+
+  </main>
+</div>
+</div>
+
+<button class="totop" id="totop" aria-label="Back to top">↑</button>
+
+<footer class="footer">
+  <div class="wrap">
+    <span>APEX · ARCHITECT TRACK — Lesson 01: What is Apex</span>
+    <span>20 phases complete · say "Next Topic" to advance</span>
+  </div>
+</footer>
+
+<script>
+  // scroll progress
+  var bar = document.getElementById('progress');
+  var toTop = document.getElementById('totop');
+  function onScroll(){
+    var h = document.documentElement;
+    var scrolled = h.scrollTop / (h.scrollHeight - h.clientHeight);
+    bar.style.width = (scrolled*100) + '%';
+    if (h.scrollTop > 600) toTop.classList.add('show'); else toTop.classList.remove('show');
+  }
+  document.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+  toTop.addEventListener('click', function(){ window.scrollTo({top:0,behavior:'smooth'}); });
+
+  // active TOC highlight
+  var links = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+  var map = {};
+  links.forEach(function(l){ var id = l.getAttribute('href').slice(1); map[id]=l; });
+  var sections = Array.prototype.slice.call(document.querySelectorAll('.phase'));
+  if ('IntersectionObserver' in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if (e.isIntersecting){
+          links.forEach(function(l){ l.classList.remove('active'); });
+          var active = map[e.target.id];
+          if (active) active.classList.add('active');
+        }
+      });
+    }, {rootMargin:'-20% 0px -70% 0px', threshold:0});
+    sections.forEach(function(s){ io.observe(s); });
+  }
+</script>
+</body>
+</html>

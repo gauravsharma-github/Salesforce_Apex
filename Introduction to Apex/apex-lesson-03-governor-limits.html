@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apex · Architect Track — Lesson 03: Governor Limits</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0E1A2B;
+    --ink-soft:#24364a;
+    --muted:#5B6B7C;
+    --muted-2:#8696a6;
+    --paper:#F4F6F9;
+    --surface:#FFFFFF;
+    --line:#DCE3EC;
+    --line-soft:#E9EEF4;
+    --accent:#1E5BFF;        /* electric runtime blue */
+    --accent-deep:#1442C9;
+    --accent-wash:#E9F0FF;
+    --amber:#E8821A;         /* governor / limits */
+    --amber-wash:#FDF1E2;
+    --green:#1F9D6B;         /* best practice */
+    --green-wash:#E7F6EF;
+    --red:#D7443E;           /* traps / errors */
+    --red-wash:#FBEBEA;
+    --code-bg:#0D1B2A;
+    --code-bar:#16263a;
+    --code-text:#D6E2F2;
+    --radius:14px;
+    --radius-sm:9px;
+    --maxw:1180px;
+    --shadow:0 1px 2px rgba(14,26,43,.04), 0 8px 28px rgba(14,26,43,.06);
+  }
+
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    font-size:16.5px;
+    line-height:1.68;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+  }
+
+  #progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--accent),var(--amber));z-index:200;transition:width .08s linear;}
+
+  a{color:var(--accent-deep);text-decoration:none;}
+  a:hover{text-decoration:underline;}
+
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 22px;}
+
+  /* HERO */
+  .hero{
+    position:relative;overflow:hidden;
+    background:
+      radial-gradient(900px 400px at 88% -10%, rgba(30,91,255,.16), transparent 60%),
+      radial-gradient(700px 360px at 6% 110%, rgba(232,130,26,.12), transparent 60%),
+      linear-gradient(160deg,#0B1626 0%, #0E1A2B 55%, #112236 100%);
+    color:#EAF1FB;
+    border-bottom:1px solid #0a1422;
+  }
+  .hero .wrap{padding-top:30px;padding-bottom:46px;}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;font-family:'JetBrains Mono',monospace;font-size:12.5px;letter-spacing:.04em;color:#9fb4cf;}
+  .brand{display:flex;align-items:center;gap:11px;}
+  .brand .dot{width:11px;height:11px;border-radius:3px;background:var(--accent);box-shadow:0 0 0 4px rgba(30,91,255,.18);}
+  .track{color:#7e95b3;}
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:9px;margin:34px 0 14px;
+    font-family:'JetBrains Mono',monospace;font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;color:#7fd0ff;
+  }
+  .eyebrow .tag{background:rgba(30,91,255,.18);border:1px solid rgba(127,208,255,.35);padding:3px 9px;border-radius:999px;color:#bfe2ff;}
+  h1.title{
+    font-family:'Space Grotesk',sans-serif;font-weight:600;
+    font-size:clamp(2.5rem,6.4vw,4.5rem);line-height:1.02;letter-spacing:-.02em;margin:0;color:#fff;
+  }
+  h1.title .b{color:var(--accent);}
+  .thesis{font-size:clamp(1.05rem,2.3vw,1.32rem);max-width:62ch;margin:20px 0 0;color:#c6d6ea;line-height:1.55;}
+  .thesis b{color:#fff;font-weight:600;}
+  .hero-meta{display:flex;gap:26px;flex-wrap:wrap;margin-top:30px;}
+  .hm{display:flex;flex-direction:column;gap:2px;}
+  .hm .k{font-family:'JetBrains Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#7e95b3;}
+  .hm .v{font-family:'Space Grotesk',sans-serif;font-weight:500;font-size:1.05rem;color:#eaf1fb;}
+  .hero-rule{height:1px;background:linear-gradient(90deg,rgba(127,208,255,.4),transparent);margin:30px 0 0;}
+
+  /* LAYOUT */
+  .layout{display:grid;grid-template-columns:262px minmax(0,1fr);gap:46px;align-items:start;}
+  .main{min-width:0;padding:48px 0 90px;}
+
+  .toc{position:sticky;top:18px;align-self:start;padding:46px 0 40px;}
+  .toc-inner{border:1px solid var(--line);background:var(--surface);border-radius:var(--radius);padding:16px 14px;box-shadow:var(--shadow);max-height:calc(100vh - 44px);overflow:auto;}
+  .toc h4{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-2);margin:6px 8px 12px;}
+  .toc a{display:flex;gap:10px;align-items:baseline;padding:6px 8px;border-radius:7px;color:var(--ink-soft);font-size:13.4px;line-height:1.35;}
+  .toc a .num{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted-2);min-width:26px;}
+  .toc a:hover{background:var(--accent-wash);text-decoration:none;color:var(--accent-deep);}
+  .toc a.active{background:var(--accent-wash);color:var(--accent-deep);font-weight:600;}
+  .toc a.active .num{color:var(--accent);}
+
+  .mobile-toc{display:none;}
+
+  /* SECTIONS */
+  .phase{scroll-margin-top:20px;padding:14px 0 8px;border-top:1px solid var(--line);margin-top:40px;}
+  .phase:first-of-type{border-top:0;margin-top:0;}
+  .phase-head{display:flex;gap:18px;align-items:flex-start;margin-bottom:6px;}
+  .phase-num{
+    font-family:'JetBrains Mono',monospace;font-weight:700;font-size:13px;letter-spacing:.04em;
+    color:var(--accent);background:var(--accent-wash);border:1px solid #cfe0ff;
+    padding:7px 10px;border-radius:8px;white-space:nowrap;margin-top:6px;
+  }
+  .phase h2{
+    font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:clamp(1.5rem,3.4vw,2.15rem);
+    line-height:1.12;letter-spacing:-.01em;margin:0;color:var(--ink);
+  }
+  .phase .sub{color:var(--muted);font-size:14.5px;margin-top:5px;}
+
+  .main h3{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:1.28rem;letter-spacing:-.01em;color:var(--ink);margin:30px 0 10px;}
+  .main h4{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:1.06rem;color:var(--ink-soft);margin:22px 0 8px;}
+  .main p{margin:13px 0;color:var(--ink-soft);}
+  .main ul,.main ol{margin:12px 0;padding-left:22px;color:var(--ink-soft);}
+  .main li{margin:7px 0;}
+  .main li::marker{color:var(--accent);}
+  strong{color:var(--ink);font-weight:600;}
+  .lead{font-size:1.06rem;color:var(--ink-soft);}
+
+  pre{margin:18px 0;background:var(--code-bg);border-radius:var(--radius-sm);overflow:auto;border:1px solid #0a1422;}
+  pre .bar{display:flex;align-items:center;gap:7px;padding:9px 14px;background:var(--code-bar);border-bottom:1px solid #0a1422;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#7f97b6;letter-spacing:.04em;}
+  pre .bar .d{width:10px;height:10px;border-radius:50%;background:#33485f;}
+  pre .bar .d.r{background:#e06c63;}pre .bar .d.y{background:#e0b34f;}pre .bar .d.g{background:#5fb37e;}
+  pre .bar .fn{margin-left:6px;}
+  pre code{display:block;padding:15px 16px;font-family:'JetBrains Mono',monospace;font-size:13.3px;line-height:1.62;color:var(--code-text);white-space:pre;}
+  pre.ascii code{color:#bcd2ea;font-size:12.8px;line-height:1.5;}
+  .kw{color:#7fb3ff;}
+  .ty{color:#6fd6c4;}
+  .st{color:#e6c08a;}
+  .cm{color:#5f7790;font-style:italic;}
+  .nm{color:#e58fb0;}
+  .fn2{color:#c9a8ff;}
+
+  code.inline{font-family:'JetBrains Mono',monospace;font-size:.86em;background:#eef2f8;border:1px solid var(--line-soft);border-radius:5px;padding:.08em .42em;color:#1a2c42;}
+
+  .call{border:1px solid var(--line);border-left-width:4px;border-radius:var(--radius-sm);padding:14px 17px;margin:18px 0;background:var(--surface);box-shadow:var(--shadow);}
+  .call .ct{display:flex;align-items:center;gap:9px;font-family:'JetBrains Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;margin-bottom:6px;}
+  .call p:first-of-type{margin-top:0;}
+  .call p:last-child{margin-bottom:0;}
+  .call.why{border-left-color:var(--accent);background:linear-gradient(180deg,var(--accent-wash),#fff 70%);} .call.why .ct{color:var(--accent-deep);}
+  .call.gov{border-left-color:var(--amber);background:linear-gradient(180deg,var(--amber-wash),#fff 70%);} .call.gov .ct{color:#b8650f;}
+  .call.arch{border-left-color:var(--green);background:linear-gradient(180deg,var(--green-wash),#fff 70%);} .call.arch .ct{color:#157a51;}
+  .call.trap{border-left-color:var(--red);background:linear-gradient(180deg,var(--red-wash),#fff 70%);} .call.trap .ct{color:#b62f29;}
+  .call.note{border-left-color:var(--muted-2);} .call.note .ct{color:var(--muted);}
+
+  .tbl{overflow:auto;margin:18px 0;border:1px solid var(--line);border-radius:var(--radius-sm);box-shadow:var(--shadow);}
+  table{border-collapse:collapse;width:100%;font-size:14px;background:var(--surface);}
+  th,td{text-align:left;padding:10px 13px;border-bottom:1px solid var(--line-soft);vertical-align:top;}
+  th{background:#f0f4f9;font-family:'Space Grotesk',sans-serif;font-weight:600;color:var(--ink);font-size:13px;letter-spacing:.01em;}
+  tbody tr:last-child td{border-bottom:0;}
+  tbody tr:hover{background:#f7faff;}
+  td code{font-family:'JetBrains Mono',monospace;font-size:12.5px;}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;}
+  .chip{font-family:'JetBrains Mono',monospace;font-size:12px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 11px;color:var(--ink-soft);}
+  .chip b{color:var(--accent-deep);}
+
+  details{border:1px solid var(--line);border-radius:var(--radius-sm);margin:11px 0;background:var(--surface);overflow:hidden;}
+  details[open]{box-shadow:var(--shadow);}
+  summary{cursor:pointer;padding:12px 15px;font-weight:600;color:var(--ink);list-style:none;display:flex;gap:11px;align-items:flex-start;}
+  summary::-webkit-details-marker{display:none;}
+  summary .q{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent);background:var(--accent-wash);border-radius:6px;padding:2px 8px;white-space:nowrap;margin-top:1px;}
+  summary:hover{background:#f7faff;}
+  .ans{padding:2px 16px 15px 16px;border-top:1px solid var(--line-soft);color:var(--ink-soft);font-size:14.6px;}
+  .ans p:first-child{margin-top:11px;}
+
+  .faq details summary{font-weight:500;font-size:14.7px;}
+
+  .mlist{counter-reset:m;list-style:none;padding:0;margin:14px 0;}
+  .mlist li{counter-increment:m;position:relative;padding:9px 12px 9px 46px;border:1px solid var(--line-soft);border-radius:8px;margin:8px 0;background:var(--surface);font-size:14.4px;}
+  .mlist li::before{content:counter(m);position:absolute;left:10px;top:9px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:#fff;background:var(--accent);width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;}
+  .mlist.amber li::before{background:var(--amber);}
+  .mlist.red li::before{background:var(--red);}
+  .mlist .fix{color:var(--green);font-weight:600;}
+
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:14px 0;font-size:14.5px;}
+  .kv dt{font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--accent-deep);font-weight:500;}
+  .kv dd{margin:0;color:var(--ink-soft);}
+
+  hr.soft{border:0;border-top:1px solid var(--line);margin:34px 0;}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0;}
+  .card{border:1px solid var(--line);border-radius:var(--radius-sm);padding:16px 18px;background:var(--surface);box-shadow:var(--shadow);}
+  .card h4{margin-top:0;}
+  .next-pill{display:inline-flex;align-items:center;gap:9px;background:var(--ink);color:#fff;border-radius:999px;padding:10px 18px;font-family:'JetBrains Mono',monospace;font-size:13px;letter-spacing:.03em;margin-top:6px;}
+  .next-pill b{color:#7fd0ff;}
+
+  .footer{border-top:1px solid var(--line);background:#0E1A2B;color:#9fb4cf;}
+  .footer .wrap{padding:26px 22px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;font-family:'JetBrains Mono',monospace;font-size:12px;}
+
+  .totop{position:fixed;right:18px;bottom:18px;z-index:150;background:var(--ink);color:#fff;border:none;width:44px;height:44px;border-radius:12px;cursor:pointer;font-size:18px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .2s;}
+  .totop.show{opacity:1;pointer-events:auto;}
+
+  @media (max-width:1024px){
+    .layout{grid-template-columns:1fr;gap:0;}
+    .toc{display:none;}
+    .mobile-toc{display:block;margin:22px 0 0;}
+    .mobile-toc details{border-radius:var(--radius-sm);}
+    .mobile-toc summary{font-family:'JetBrains Mono',monospace;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-deep);}
+    .mobile-toc .toc-links{padding:4px 8px 12px;display:grid;grid-template-columns:1fr 1fr;gap:2px;}
+    .mobile-toc .toc-links a{display:flex;gap:8px;padding:7px 8px;border-radius:7px;font-size:13px;color:var(--ink-soft);}
+    .mobile-toc .toc-links a .num{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--muted-2);}
+    .main{padding:30px 0 70px;}
+    .grid2,.mobile-toc .toc-links{grid-template-columns:1fr;}
+  }
+  @media (max-width:560px){
+    body{font-size:16px;}
+    .phase-head{gap:12px;}
+    .hero-meta{gap:18px;}
+    .mobile-toc .toc-links{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div id="progress"></div>
+
+<!-- ============ HERO ============ -->
+<header class="hero">
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand"><span class="dot"></span><span>APEX&nbsp;&middot;&nbsp;ARCHITECT TRACK</span></div>
+      <div class="track">LESSON 03 / 05 &nbsp;·&nbsp; 20 PHASES &nbsp;·&nbsp; beginner → architect</div>
+    </div>
+
+    <div class="eyebrow"><span class="tag">Topic 03</span> The rent you pay for shared infrastructure</div>
+    <h1 class="title">Governor <span class="b">Limits</span></h1>
+    <p class="thesis">Salesforce counts every query, row, DML, callout, byte of memory, and millisecond of CPU your code uses — and the instant you cross a line, it <b>halts the transaction and rolls everything back</b>. Governor limits are not obstacles to route around; they are the physics of the platform, and writing Apex <em>is</em> learning to live inside them.</p>
+
+    <div class="hero-meta">
+      <div class="hm"><span class="k">What they are</span><span class="v">Per-transaction resource caps</span></div>
+      <div class="hm"><span class="k">When they reset</span><span class="v">Every transaction, from zero</span></div>
+      <div class="hm"><span class="k">Sync headline</span><span class="v">100 SOQL · 150 DML · 6 MB · 10s CPU</span></div>
+      <div class="hm"><span class="k">Why they exist</span><span class="v">Multi-tenancy (Lesson 02)</span></div>
+    </div>
+    <div class="hero-rule"></div>
+  </div>
+</header>
+
+<div class="wrap">
+<div class="layout">
+
+  <!-- ============ SIDEBAR TOC ============ -->
+  <nav class="toc" aria-label="Lesson contents">
+    <div class="toc-inner">
+      <h4>// 20 phases</h4>
+      <a href="#orient"><span class="num">00</span>Big-picture orientation</a>
+      <a href="#p1"><span class="num">01</span>Beginner explanation</a>
+      <a href="#p2"><span class="num">02</span>Why they exist</a>
+      <a href="#p3"><span class="num">03</span>Internal working</a>
+      <a href="#p4"><span class="num">04</span>The full limit catalog</a>
+      <a href="#p5"><span class="num">05</span>Enterprise examples</a>
+      <a href="#p6"><span class="num">06</span>Coding examples</a>
+      <a href="#p7"><span class="num">07</span>Visual learning</a>
+      <a href="#p8"><span class="num">08</span>Common mistakes ×60</a>
+      <a href="#p9"><span class="num">09</span>Debugging</a>
+      <a href="#p10"><span class="num">10</span>Performance</a>
+      <a href="#p11"><span class="num">11</span>Security angle</a>
+      <a href="#p12"><span class="num">12</span>Interview prep</a>
+      <a href="#p13"><span class="num">13</span>Project scenarios</a>
+      <a href="#p14"><span class="num">14</span>Best practices</a>
+      <a href="#p15"><span class="num">15</span>Hidden details</a>
+      <a href="#p16"><span class="num">16</span>50 FAQs</a>
+      <a href="#p17"><span class="num">17</span>Knowledge check</a>
+      <a href="#p18"><span class="num">18</span>Hands-on exercises</a>
+      <a href="#p19"><span class="num">19</span>Revision notes</a>
+      <a href="#p20"><span class="num">20</span>Connections</a>
+      <a href="#capstone"><span class="num">★</span>End-of-topic capstone</a>
+    </div>
+  </nav>
+
+  <!-- ============ MAIN ============ -->
+  <main class="main">
+
+    <div class="mobile-toc">
+      <details>
+        <summary>// Jump to a phase</summary>
+        <div class="toc-links">
+          <a href="#orient"><span class="num">00</span>Orientation</a>
+          <a href="#p1"><span class="num">01</span>Beginner</a>
+          <a href="#p2"><span class="num">02</span>Why</a>
+          <a href="#p3"><span class="num">03</span>Internal</a>
+          <a href="#p4"><span class="num">04</span>Catalog</a>
+          <a href="#p5"><span class="num">05</span>Enterprise</a>
+          <a href="#p6"><span class="num">06</span>Coding</a>
+          <a href="#p7"><span class="num">07</span>Visual</a>
+          <a href="#p8"><span class="num">08</span>Mistakes</a>
+          <a href="#p9"><span class="num">09</span>Debugging</a>
+          <a href="#p10"><span class="num">10</span>Performance</a>
+          <a href="#p11"><span class="num">11</span>Security</a>
+          <a href="#p12"><span class="num">12</span>Interview</a>
+          <a href="#p13"><span class="num">13</span>Scenarios</a>
+          <a href="#p14"><span class="num">14</span>Best practice</a>
+          <a href="#p15"><span class="num">15</span>Hidden</a>
+          <a href="#p16"><span class="num">16</span>FAQs</a>
+          <a href="#p17"><span class="num">17</span>Quiz</a>
+          <a href="#p18"><span class="num">18</span>Exercises</a>
+          <a href="#p19"><span class="num">19</span>Revision</a>
+          <a href="#p20"><span class="num">20</span>Connections</a>
+          <a href="#capstone"><span class="num">★</span>Capstone</a>
+        </div>
+      </details>
+    </div>
+
+    <!-- ===== ORIENTATION ===== -->
+    <section class="phase" id="orient">
+      <div class="phase-head">
+        <span class="phase-num">00</span>
+        <div><h2>2-Minute Orientation: the meter is always running</h2>
+        <div class="sub">Lesson 02 proved that shared infrastructure must cap every tenant. This lesson is the cap itself — named, numbered, and engineered around.</div></div>
+      </div>
+
+      <p class="lead">Imagine every apartment in the shared building has a <strong>strict utility meter</strong> that resets at the start of each task you perform. You're allowed, say, 100 buckets of water, 150 trips in the elevator, and ten minutes of running the power tools — <em>per task</em>. Go one bucket over and the building doesn't just warn you: it instantly shuts off your unit and undoes everything you were doing, so the neighbors never feel a flicker. That meter is the <strong>governor limit</strong> system, and the "task" is a <strong>transaction</strong>.</p>
+
+      <p>In Lesson 02 you learned <em>why</em> this has to exist: thousands of tenants share one pool of CPU, memory, and one database, so no single tenant can be allowed to run away with resources. Governor limits are the mechanism that enforces it. They are counted by the Apex runtime, checked on every operation, and they <strong>reset to zero at the start of every transaction</strong>. Cross a limit and the runtime throws a <code class="inline">System.LimitException</code> that you cannot catch and that rolls the whole transaction back.</p>
+
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">the-meter.map</span></div><code>   ONE TRANSACTION (e.g. a record save + its triggers)
+   ┌──────────────────────────────────────────────────┐
+   │  counters start at ZERO                           │
+   │                                                   │
+   │   SOQL queries .......  7 / 100                   │
+   │   DML statements .....  3 / 150                   │
+   │   SOQL rows .......... 240 / 50,000               │
+   │   DML rows ...........  18 / 10,000               │
+   │   CPU time ........... 420 / 10,000 ms            │
+   │   Heap ............... 1.2 / 6 MB                 │
+   │   Callouts ...........  0 / 100                   │
+   │                                                   │
+   │   cross ANY line ──► System.LimitException        │
+   │                      ──► entire transaction       │
+   │                          ROLLED BACK              │
+   └──────────────────────────────────────────────────┘
+        transaction ends ──► every counter resets to 0</code></pre>
+
+      <p>Everything in this lesson hangs off three ideas: limits are <strong>per-transaction</strong> (not per-day, not per-org, for the core ones), they are counted <strong>cumulatively across everything the transaction touches</strong> (your code + triggers + flows + managed packages all share the same meter), and they <strong>reset</strong> when the transaction ends. Master those and the rest is detail.</p>
+
+      <div class="chips">
+        <span class="chip"><b>Transaction</b> = one execution context</span>
+        <span class="chip"><b>Per-transaction</b> = resets each time</span>
+        <span class="chip"><b>Cumulative</b> = shared by all code in it</span>
+        <span class="chip"><b>LimitException</b> = uncatchable + rollback</span>
+        <span class="chip"><b>Async</b> = fresh, higher limits</span>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 1 ===== -->
+    <section class="phase" id="p1">
+      <div class="phase-head"><span class="phase-num">P01</span>
+        <div><h2>Beginner Explanation</h2><div class="sub">No jargon — just the idea of a budget you can't overspend.</div></div>
+      </div>
+
+      <p>Think of governor limits as a <strong>strict spending budget</strong> the platform gives your code for one job. Before your code runs, the platform hands it an allowance: "you may run up to 100 database lookups, change up to 150 batches of records, use up to 6 MB of memory, and take up to 10 seconds of processing time." Your code does its work, spending from that allowance. If it tries to spend even one unit more than allowed, the platform cancels the whole job immediately and pretends it never happened — nothing is saved.</p>
+
+      <div class="call why">
+        <div class="ct">◆ Plain definition</div>
+        <p>A <strong>governor limit</strong> is a hard cap Salesforce enforces on how much of a particular resource (database queries, records, memory, CPU time, callouts, emails, and more) your code may consume within a single transaction. Exceeding any cap immediately stops the transaction and undoes all its changes.</p>
+      </div>
+
+      <p>Three everyday comparisons:</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Everyday situation</th><th>How it mirrors governor limits</th></tr></thead>
+        <tbody>
+          <tr><td>A prepaid mobile plan</td><td>You get a fixed allowance (data, minutes). Run out and service stops until it resets next cycle. Limits reset each transaction.</td></tr>
+          <tr><td>An elevator weight limit</td><td>The building caps the load to protect everyone. Overload it and it won't move. Shared resource, shared protection.</td></tr>
+          <tr><td>An ATM daily withdrawal cap</td><td>A hard ceiling per period, regardless of how much you "need." Limits don't bend to your intentions.</td></tr>
+        </tbody>
+      </table></div>
+
+      <p>The four facts a beginner must walk away with:</p>
+      <ol>
+        <li><strong>Limits are per-transaction.</strong> The most important ones reset every time a new transaction starts, so the budget is fresh for each job.</li>
+        <li><strong>Everything in the transaction shares the budget.</strong> Your code, plus any triggers, flows, validation rules, and installed packages that fire, all draw from the same meter.</li>
+        <li><strong>Crossing a limit is fatal and total.</strong> It's not a warning — the transaction throws an error and rolls back completely.</li>
+        <li><strong>You generally can't catch your way out of it.</strong> Governor limit exceptions can't be caught and suppressed; the only solution is to write code that stays within budget.</li>
+      </ol>
+    </section>
+
+    <!-- ===== PHASE 2 ===== -->
+    <section class="phase" id="p2">
+      <div class="phase-head"><span class="phase-num">P02</span>
+        <div><h2>Why Governor Limits Exist</h2><div class="sub">The straight line from multi-tenancy to the meter.</div></div>
+      </div>
+
+      <p>This is the most important "why" in all of Apex, and you already have its foundation from Lesson 02. Because thousands of tenants share one pool of CPU, one pool of memory, and one database, <strong>a single badly-written piece of code in any one org could degrade or crash the experience for every other org on the instance</strong>. That is the noisy-neighbor problem. In a single-tenant world, your runaway loop only hurts you. In a multi-tenant world, it's everyone's problem — so the platform makes it impossible.</p>
+
+      <div class="call why">
+        <div class="ct">◆ The core causal chain</div>
+        <p>Shared infrastructure → one tenant's runaway code could starve others → the platform must cap per-transaction resource use → <strong>governor limits</strong>. They are the enforcement arm of multi-tenancy. Every limit maps to a finite shared resource it's protecting.</p>
+      </div>
+
+      <h3>Each limit guards a specific shared resource</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Limit</th><th>Shared resource it protects</th></tr></thead>
+        <tbody>
+          <tr><td>SOQL query &amp; row limits</td><td>The shared database — prevents one tenant from scanning it to death.</td></tr>
+          <tr><td>DML statement &amp; row limits</td><td>Database write throughput and locking on shared tables.</td></tr>
+          <tr><td>CPU time limit</td><td>The shared application-server CPU pool.</td></tr>
+          <tr><td>Heap size limit</td><td>The shared server memory.</td></tr>
+          <tr><td>Callout limits &amp; timeouts</td><td>Server threads held open waiting on external systems.</td></tr>
+          <tr><td>Email &amp; push limits</td><td>Shared messaging infrastructure and abuse prevention.</td></tr>
+          <tr><td>Async job limits (per 24h)</td><td>The shared asynchronous processing queue across all tenants.</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="call arch">
+        <div class="ct">✓ Reframe limits as a gift</div>
+        <p>It's tempting to resent limits. Flip it: they are a <em>forcing function for good architecture</em>. Code that respects governor limits is automatically bulk-safe, efficient, and scalable. The platform is using hard caps to make you write code that would be "best practice" anywhere — it just refuses to let you skip it. Engineers who internalize this stop fighting limits and start using them as a design compass.</p>
+      </div>
+
+      <h3>Why they reset per transaction</h3>
+      <p>The unit of fairness is the transaction because that's the unit of work the platform schedules and isolates. Giving each transaction a fresh budget means short, well-behaved operations are never penalized for what happened before, and the platform can reason about the worst-case resource cost of any single request. It also creates the single most important escape valve in the platform: if you need to do more work than one budget allows, you split it across <strong>multiple transactions</strong> — which is exactly what asynchronous Apex (Batch, Queueable, Future) is for.</p>
+    </section>
+
+    <!-- ===== PHASE 3 ===== -->
+    <section class="phase" id="p3">
+      <div class="phase-head"><span class="phase-num">P03</span>
+        <div><h2>Internal Working</h2><div class="sub">How the runtime actually counts, and what a "transaction" really is.</div></div>
+      </div>
+
+      <p>Governor limits aren't a linter or a code-review step — they're enforced live, at runtime, by the Apex engine as your code executes. The engine maintains a set of <strong>counters</strong> for the current transaction. Every time you run a query, the SOQL counter increments. Every DML statement bumps the DML counter and adds to the DML-rows counter. The engine samples CPU time and tracks heap allocation. Before allowing each operation, it checks the relevant counter against the limit; if the operation would exceed it, the engine throws <code class="inline">System.LimitException</code> instead of performing it, and the transaction unwinds.</p>
+
+      <h3>What exactly is a "transaction"?</h3>
+      <p>A transaction is a single <strong>execution context</strong>: one top-level entry point and everything it synchronously triggers, running as one atomic unit that either fully commits or fully rolls back. These are each their own transaction (each with its own fresh limits):</p>
+      <dl class="kv">
+        <dt>Record save</dt><dd>A user/insert/update/delete that fires triggers, flows, workflow, and the rest of the order of execution.</dd>
+        <dt>Anonymous Apex</dt><dd>One Execute Anonymous run in the Developer Console.</dd>
+        <dt>@AuraEnabled call</dt><dd>One method invocation from a Lightning component / LWC.</dd>
+        <dt>REST/SOAP API call</dt><dd>One inbound API request that runs Apex.</dd>
+        <dt>Batch execute()</dt><dd>Each chunk of a Batch Apex job is a <em>separate</em> transaction with fresh limits.</dd>
+        <dt>Queueable / Future / Scheduled</dt><dd>Each async job runs as its own transaction.</dd>
+      </dl>
+
+      <div class="call gov">
+        <div class="ct">▲ The cumulative trap</div>
+        <p>Within one transaction, limits are cumulative across <strong>all</strong> code that runs — yours <em>and</em> everyone else's. If your trigger uses 60 queries and a managed package's trigger on the same object uses 50 more, the transaction is at 110 and throws, even though neither piece alone exceeded 100. This is why limit-safe code must be defensive about what else might be firing in the same save.</p>
+      </div>
+
+      <h3>Reading the meter yourself: the Limits class</h3>
+      <p>Salesforce exposes the live counters through the system <code class="inline">Limits</code> class. Each resource has a "used" method and a "limit" method, so you can inspect headroom at runtime and make decisions before you blow past a cap.</p>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">LimitsIntrospection.cls</span></div><code><span class="cm">// How many of each resource have I used vs. my ceiling?</span>
+<span class="ty">System</span>.debug(<span class="ty">Limits</span>.getQueries() + <span class="st">' / '</span> + <span class="ty">Limits</span>.getLimitQueries());      <span class="cm">// SOQL used / 100</span>
+<span class="ty">System</span>.debug(<span class="ty">Limits</span>.getDmlStatements() + <span class="st">' / '</span> + <span class="ty">Limits</span>.getLimitDmlStatements()); <span class="cm">// DML used / 150</span>
+<span class="ty">System</span>.debug(<span class="ty">Limits</span>.getQueryRows() + <span class="st">' / '</span> + <span class="ty">Limits</span>.getLimitQueryRows());    <span class="cm">// rows / 50000</span>
+<span class="ty">System</span>.debug(<span class="ty">Limits</span>.getCpuTime() + <span class="st">' / '</span> + <span class="ty">Limits</span>.getLimitCpuTime());        <span class="cm">// ms / 10000</span>
+<span class="ty">System</span>.debug(<span class="ty">Limits</span>.getHeapSize() + <span class="st">' / '</span> + <span class="ty">Limits</span>.getLimitHeapSize());      <span class="cm">// bytes / 6MB</span>
+
+<span class="cm">// Guard pattern: stop BEFORE you hit the wall</span>
+<span class="kw">if</span> (<span class="ty">Limits</span>.getQueries() &gt;= <span class="ty">Limits</span>.getLimitQueries() - <span class="nm">5</span>) {
+    <span class="cm">// defer remaining work to an async job with fresh limits</span>
+}</code></pre>
+      <ul>
+        <li><code class="inline">Limits.getQueries()</code> — SOQL queries used so far; <code class="inline">getLimitQueries()</code> — the ceiling (100 sync / 200 async).</li>
+        <li>The same pattern exists for DML, rows, CPU, heap, callouts, SOSL, queueable jobs, future calls, email invocations, and aggregate queries.</li>
+        <li><strong>The point:</strong> the meter is readable. Defensive code checks headroom and hands off to async <em>before</em> the uncatchable exception fires.</li>
+      </ul>
+    </section>
+
+    <!-- ===== PHASE 4 ===== -->
+    <section class="phase" id="p4">
+      <div class="phase-head"><span class="phase-num">P04</span>
+        <div><h2>The Full Limit Catalog</h2><div class="sub">The numbers worth knowing, organized by category. Memorize the "big six" first.</div></div>
+      </div>
+
+      <div class="call gov">
+        <div class="ct">▲ The "big six" — know these cold</div>
+        <p>If you remember nothing else: <strong>SOQL queries 100</strong>, <strong>DML statements 150</strong>, <strong>SOQL rows 50,000</strong>, <strong>DML rows 10,000</strong>, <strong>CPU time 10,000 ms</strong>, <strong>heap 6 MB</strong> — all synchronous, all per-transaction. These four-plus-two cause the overwhelming majority of real-world limit exceptions.</p>
+      </div>
+
+      <h3>Per-transaction limits — synchronous vs. asynchronous</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Resource</th><th>Synchronous</th><th>Asynchronous</th></tr></thead>
+        <tbody>
+          <tr><td>Total SOQL queries</td><td><code>100</code></td><td><code>200</code></td></tr>
+          <tr><td>Total SOQL query rows returned</td><td><code>50,000</code></td><td><code>50,000</code></td></tr>
+          <tr><td>Total DML statements</td><td><code>150</code></td><td><code>150</code></td></tr>
+          <tr><td>Total DML rows processed</td><td><code>10,000</code></td><td><code>10,000</code></td></tr>
+          <tr><td>CPU time (on Salesforce servers)</td><td><code>10,000 ms</code></td><td><code>60,000 ms</code></td></tr>
+          <tr><td>Maximum heap size</td><td><code>6 MB</code></td><td><code>12 MB</code></td></tr>
+          <tr><td>Total SOSL queries</td><td><code>20</code></td><td><code>20</code></td></tr>
+          <tr><td>Records retrieved by a single SOSL query</td><td><code>2,000</code></td><td><code>2,000</code></td></tr>
+          <tr><td>Total callouts (HTTP / web service)</td><td><code>100</code></td><td><code>100</code></td></tr>
+          <tr><td>Cumulative callout timeout</td><td><code>120 s</code></td><td><code>120 s</code></td></tr>
+          <tr><td>Rows by Database.getQueryLocator</td><td><code>10,000</code></td><td><code>10,000</code></td></tr>
+          <tr><td>@future methods invoked</td><td><code>50</code></td><td><code>50</code></td></tr>
+          <tr><td>Jobs added via System.enqueueJob (Queueable)</td><td><code>50</code></td><td><code>1</code> (from within a Queueable)</td></tr>
+          <tr><td>sendEmail() method invocations</td><td><code>10</code></td><td><code>10</code></td></tr>
+          <tr><td>Max transaction execution time</td><td colspan="2"><code>10 minutes</code></td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="call note">
+        <div class="ct">● Why async gets more</div>
+        <p>Asynchronous transactions (Batch, Queueable, Future, Scheduled) receive higher heap (12 MB) and CPU (60 s) and double SOQL (200) because they run in the background, decoupled from a waiting user, where the platform can tolerate heavier work. This is precisely <em>why</em> you push expensive processing async — and why each Batch <code class="inline">execute()</code> chunk gets a brand-new budget.</p>
+      </div>
+
+      <h3>Special case — Batch Apex &amp; the QueryLocator</h3>
+      <p>Batch Apex is the headline exception to the row limits. The <code class="inline">start()</code> method returns a <code class="inline">Database.QueryLocator</code> that can address up to <strong>50 million records</strong> — the 50,000-row SOQL limit does <em>not</em> apply to that locator. The platform then streams those records to <code class="inline">execute()</code> in chunks (default 200), and <strong>each chunk is a separate transaction with its own fresh governor limits</strong>. That is the entire reason Batch Apex exists: it converts one impossible transaction into thousands of governed ones.</p>
+
+      <h3>Per-24-hour (org-wide) limits — a different category</h3>
+      <p>Separate from per-transaction limits, some resources are capped per rolling 24 hours across the whole org. These matter for integration and async-heavy designs:</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Resource (per 24h, org-wide)</th><th>Typical limit</th></tr></thead>
+        <tbody>
+          <tr><td>Asynchronous Apex executions (Batch + Future + Queueable + Scheduled)</td><td><code>250,000</code> or (user licenses × 200), whichever is greater</td></tr>
+          <tr><td>Total API requests</td><td>Edition/license-based allocation</td></tr>
+          <tr><td>Concurrent long-running synchronous Apex requests (&gt;5 s)</td><td><code>10</code> at once</td></tr>
+          <tr><td>Concurrent Batch Apex jobs (active)</td><td><code>5</code> (plus a flex queue for holding)</td></tr>
+          <tr><td>Single email messages to external addresses</td><td>Daily org cap</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="call gov">
+        <div class="ct">▲ Don't confuse the two categories</div>
+        <p><strong>Per-transaction limits</strong> (the big six etc.) reset every transaction and are about a single unit of work. <strong>Per-24-hour limits</strong> are org-wide quotas that throttle <em>volume</em> over a day. A design can be perfectly bulk-safe per-transaction yet still exhaust the daily async or API quota — both must be budgeted.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 5 ===== -->
+    <section class="phase" id="p5">
+      <div class="phase-head"><span class="phase-num">P05</span>
+        <div><h2>Real Enterprise Examples</h2><div class="sub">Where limits decide the design in real, large orgs.</div></div>
+      </div>
+
+      <h3>1 · The data-load that rolled back at 4 a.m.</h3>
+      <p>A bank loads 2 million records nightly via an integration. A trigger on the object does a SOQL lookup and a DML update per record. In testing with 50 records it worked; in production the batch of 200 records per integration call multiplied by the trigger's per-record query instantly blew the 100-SOQL limit and rolled back every load. <strong>The fix is bulkification</strong> — the trigger must handle the whole batch of 200 with a fixed, small number of queries regardless of volume. Governor limits turned a sloppy trigger into a production outage.</p>
+
+      <h3>2 · The "process everything" report job</h3>
+      <p>A team needs to recalculate a rollup across 30 million transactions nightly. No synchronous transaction can query 30 million rows (the 50,000-row cap). The only viable design is <strong>Batch Apex</strong>: a QueryLocator over all 30 million rows, processed 2,000 at a time, each chunk with fresh limits. The limit didn't just constrain the design — it <em>dictated</em> the architecture.</p>
+
+      <h3>3 · The integration that hit the daily async wall</h3>
+      <p>An org fires a <code class="inline">@future</code> callout from a trigger on every contact update to sync an external system. Per-transaction it's fine. But during a mass update of 500,000 contacts, the org blew through its <strong>per-24-hour asynchronous execution quota</strong>, and subsequent async jobs silently failed to enqueue. The architect's fix: batch the syncs (one async job per chunk, not per record) and stage them, respecting the daily quota. A different category of limit, a different class of bug.</p>
+
+      <h3>4 · The CPU-time timeout nobody expected</h3>
+      <p>A complex order-save fires a chain of triggers, flows, and a managed package, each doing modest work. Individually fine; together the transaction's cumulative CPU crept past 10,000 ms and threw a CPU-time exception on large orders — intermittently, only for the biggest orders, making it maddening to reproduce. <strong>The lesson:</strong> CPU is the sneakiest limit because it's cumulative across <em>all</em> automation in the transaction, including code you don't own. The fix was to consolidate logic and move heavy computation async.</p>
+
+      <div class="call arch">
+        <div class="ct">✓ The pattern across all four</div>
+        <p>Every real limit incident is one of: (a) per-record work that should be bulkified, (b) volume too large for one transaction → needs Batch, (c) too many async jobs → daily quota, or (d) cumulative CPU/heap from stacked automation. Diagnosing <em>which</em> of these four you're facing is most of the battle.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 6 ===== -->
+    <section class="phase" id="p6">
+      <div class="phase-head"><span class="phase-num">P06</span>
+        <div><h2>Coding Examples — Every Keyword Explained</h2><div class="sub">The exact patterns that blow limits and the exact patterns that respect them.</div></div>
+      </div>
+
+      <h3>Example 1 — the cardinal sin: SOQL in a loop</h3>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">SoqlInLoop.cls</span></div><code><span class="kw">trigger</span> AccountTrigger <span class="kw">on</span> <span class="ty">Account</span> (<span class="kw">after update</span>) {
+    <span class="kw">for</span> (<span class="ty">Account</span> a : <span class="ty">Trigger</span>.new) {
+        <span class="cm">// ✖ one query PER account — 201 accounts = limit exception</span>
+        <span class="ty">List</span>&lt;<span class="ty">Contact</span>&gt; cons =
+            [<span class="kw">SELECT</span> Id <span class="kw">FROM</span> Contact <span class="kw">WHERE</span> AccountId = :a.Id];
+    }
+}
+<span class="cm">// Trigger.new can hold up to 200 records in one batch.</span>
+<span class="cm">// 200 queries is under 100? No — it's 200 &gt; 100 = FATAL.</span></code></pre>
+      <ul>
+        <li><code class="inline">Trigger.new</code> — the context variable holding the records being processed (up to 200 per execution).</li>
+        <li><code class="inline">:a.Id</code> — a bind variable injecting the Apex value into SOQL.</li>
+        <li><strong>Why it fails:</strong> the query count scales with the number of records. The platform caps it at 100 to protect the shared database.</li>
+      </ul>
+
+      <h3>Example 2 — the fix: bulkify with a Map</h3>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">Bulkified.cls</span></div><code><span class="kw">trigger</span> AccountTrigger <span class="kw">on</span> <span class="ty">Account</span> (<span class="kw">after update</span>) {
+    <span class="cm">// ✓ ONE query for ALL accounts in the batch</span>
+    <span class="ty">List</span>&lt;<span class="ty">Contact</span>&gt; cons = [
+        <span class="kw">SELECT</span> Id, AccountId <span class="kw">FROM</span> Contact
+        <span class="kw">WHERE</span> AccountId <span class="kw">IN</span> :<span class="ty">Trigger</span>.newMap.keySet()
+    ];
+    <span class="cm">// group children by parent for O(1) access</span>
+    <span class="ty">Map</span>&lt;<span class="ty">Id</span>, <span class="ty">List</span>&lt;<span class="ty">Contact</span>&gt;&gt; byAcct = <span class="kw">new</span> <span class="ty">Map</span>&lt;<span class="ty">Id</span>, <span class="ty">List</span>&lt;<span class="ty">Contact</span>&gt;&gt;();
+    <span class="kw">for</span> (<span class="ty">Contact</span> c : cons) {
+        <span class="kw">if</span> (!byAcct.containsKey(c.AccountId)) byAcct.put(c.AccountId, <span class="kw">new</span> <span class="ty">List</span>&lt;<span class="ty">Contact</span>&gt;());
+        byAcct.get(c.AccountId).add(c);
+    }
+    <span class="cm">// 1 query handles 1 or 200 accounts. Constant cost.</span>
+}</code></pre>
+      <ul>
+        <li><code class="inline">Trigger.newMap.keySet()</code> — the set of record Ids in the batch, used as the <code class="inline">IN</code> filter for a single bulk query.</li>
+        <li><code class="inline">Map&lt;Id, List&lt;Contact&gt;&gt;</code> — groups children under each parent so later logic never re-queries.</li>
+        <li><strong>Why it works:</strong> query count is now <em>constant</em> (1), independent of record volume. This is the universal shape of limit-safe code.</li>
+      </ul>
+
+      <h3>Example 3 — DML in a loop vs. one bulk DML</h3>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">BulkDml.cls</span></div><code><span class="cm">// ✖ BAD: update inside the loop — 151st update = fatal</span>
+<span class="kw">for</span> (<span class="ty">Contact</span> c : contacts) { c.Status__c = <span class="st">'Active'</span>; <span class="kw">update</span> c; }
+
+<span class="cm">// ✓ GOOD: mutate in the loop, DML ONCE on the whole list</span>
+<span class="kw">for</span> (<span class="ty">Contact</span> c : contacts) { c.Status__c = <span class="st">'Active'</span>; }
+<span class="kw">update</span> contacts;   <span class="cm">// one DML statement, up to 10,000 rows</span></code></pre>
+      <ul>
+        <li>The DML <em>statement</em> limit is 150; the DML <em>rows</em> limit is 10,000. One <code class="inline">update contacts;</code> on a 5,000-record list is <strong>1 statement / 5,000 rows</strong> — well within both.</li>
+        <li><strong>Why it matters:</strong> collect changes, then issue a single DML. Never put <code class="inline">insert/update/delete</code> inside a loop.</li>
+      </ul>
+
+      <h3>Example 4 — escape valve: hand heavy work to async</h3>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">AsyncEscape.cls</span></div><code><span class="kw">public class</span> <span class="ty">HeavyJob</span> <span class="kw">implements</span> <span class="ty">Queueable</span> {
+    <span class="kw">private</span> <span class="ty">Set</span>&lt;<span class="ty">Id</span>&gt; ids;
+    <span class="kw">public</span> HeavyJob(<span class="ty">Set</span>&lt;<span class="ty">Id</span>&gt; ids) { <span class="kw">this</span>.ids = ids; }
+    <span class="kw">public</span> <span class="kw">void</span> execute(<span class="ty">QueueableContext</span> ctx) {
+        <span class="cm">// runs as its OWN transaction → fresh limits, 200 SOQL, 12MB heap, 60s CPU</span>
+        <span class="ty">List</span>&lt;<span class="ty">Account</span>&gt; accts = [<span class="kw">SELECT</span> Id <span class="kw">FROM</span> Account <span class="kw">WHERE</span> Id <span class="kw">IN</span> :ids];
+        <span class="cm">// ... expensive processing here ...</span>
+    }
+}
+<span class="cm">// From a limit-constrained context, defer the heavy part:</span>
+<span class="cm">// System.enqueueJob(new HeavyJob(idSet));</span></code></pre>
+      <ul>
+        <li><code class="inline">implements Queueable</code> — marks the class as an async job; <code class="inline">System.enqueueJob</code> schedules it.</li>
+        <li><strong>Why it works:</strong> the async job is a <em>new transaction</em> with its own fresh, higher limits. Splitting work across transactions is the sanctioned way to do more than one budget allows.</li>
+      </ul>
+
+      <div class="call arch">
+        <div class="ct">✓ The whole topic in four snippets</div>
+        <p>Don't loop queries (Ex. 1) → bulkify with maps (Ex. 2) → batch your DML (Ex. 3) → and when the work genuinely exceeds one budget, split it across transactions with async (Ex. 4). Almost every limit problem you will ever hit is solved by one of these four moves.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 7 ===== -->
+    <section class="phase" id="p7">
+      <div class="phase-head"><span class="phase-num">P07</span>
+        <div><h2>Visual Learning</h2><div class="sub">The meter, the decision tree, and the cheat-table for visual memory.</div></div>
+      </div>
+
+      <h3>The bulkification effect, visualized</h3>
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">bulkify.map</span></div><code>  SOQL-IN-LOOP (cost scales with data)   BULKIFIED (constant cost)
+
+  records:  1   50   100   200            records:  1   50   100   200
+  queries:  1   50   100   201 ✖          queries:  1    1     1     1 ✓
+                          │                                       │
+            ▲ crosses 100 limit ▲                  ▲ flat, safe forever ▲
+
+   "the same code that passes with 50 records       "one query regardless
+    detonates at 200 in production"                  of volume = scalable"</code></pre>
+
+      <h3>Decision tree — "am I going to hit a limit?"</h3>
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">decision-tree.txt</span></div><code>   Is there SOQL or DML inside a loop?
+        │
+        ├─ YES ─► bulkify: move it out, use IN / collections   ──► safe
+        │
+        └─ NO ─► Does the work touch &gt; ~50k rows or need &gt; 10s CPU?
+                     │
+                     ├─ YES ─► use Batch Apex (chunks = fresh limits)
+                     │
+                     └─ NO ─► Are many async jobs fired in bulk?
+                                  │
+                                  ├─ YES ─► batch the async (1 job/chunk),
+                                  │         watch the 24h quota
+                                  │
+                                  └─ NO ─► you're within budget ✓</code></pre>
+
+      <h3>The numbers cheat-table</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Resource</th><th>Sync</th><th>Async</th><th>Mnemonic</th></tr></thead>
+        <tbody>
+          <tr><td>SOQL queries</td><td>100</td><td>200</td><td>"a hundred questions"</td></tr>
+          <tr><td>DML statements</td><td>150</td><td>150</td><td>"150 saves"</td></tr>
+          <tr><td>SOQL rows</td><td>50,000</td><td>50,000</td><td>"50k read"</td></tr>
+          <tr><td>DML rows</td><td>10,000</td><td>10,000</td><td>"10k written"</td></tr>
+          <tr><td>CPU time</td><td>10,000 ms</td><td>60,000 ms</td><td>"10s / 60s"</td></tr>
+          <tr><td>Heap</td><td>6 MB</td><td>12 MB</td><td>"6 / 12"</td></tr>
+          <tr><td>Callouts</td><td>100</td><td>100</td><td>"100 out"</td></tr>
+          <tr><td>SOSL queries</td><td>20</td><td>20</td><td>"20 searches"</td></tr>
+          <tr><td>@future / Queueable per txn</td><td>50</td><td>50 / 1</td><td>"50 async"</td></tr>
+          <tr><td>sendEmail invocations</td><td>10</td><td>10</td><td>"10 emails"</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ===== PHASE 8 ===== -->
+    <section class="phase" id="p8">
+      <div class="phase-head"><span class="phase-num">P08</span>
+        <div><h2>Common Mistakes — 60 of Them</h2><div class="sub">20 beginner · 20 experienced · 20 senior/architect. Limit violations are the #1 cause of Apex production failures.</div></div>
+      </div>
+
+      <h3>Top 20 — Beginner</h3>
+      <ol class="mlist">
+        <li>Putting SOQL inside a <code>for</code> loop. <span class="fix">→ Query once with <code>IN</code> on a collection.</span></li>
+        <li>Putting DML (<code>insert/update/delete</code>) inside a loop. <span class="fix">→ Collect records, DML once on the list.</span></li>
+        <li>Thinking limits are daily, not per-transaction. <span class="fix">→ Core limits reset every transaction.</span></li>
+        <li>Not knowing <code>Trigger.new</code> can hold up to 200 records. <span class="fix">→ Always design triggers for batches.</span></li>
+        <li>Testing with 1 record and assuming it scales. <span class="fix">→ Test with 200+ to expose loop-based limits.</span></li>
+        <li>Trying to <code>catch</code> a LimitException to ignore it. <span class="fix">→ Governor limit exceptions can't be caught; fix the code.</span></li>
+        <li>Querying inside nested loops (multiplicative cost). <span class="fix">→ Flatten with maps; query once.</span></li>
+        <li>Confusing DML statements (150) with DML rows (10,000). <span class="fix">→ One DML on 10k records = 1 statement.</span></li>
+        <li>Hardcoding tiny volumes in test data. <span class="fix">→ Generate bulk test data (200+).</span></li>
+        <li>Assuming async Apex has no limits. <span class="fix">→ Async has its own (often higher) limits, not none.</span></li>
+        <li>Building giant strings/collections, blowing heap. <span class="fix">→ Watch the 6 MB heap; stream/chunk large data.</span></li>
+        <li>Processing records one-by-one instead of in collections. <span class="fix">→ Use Lists/Sets/Maps everywhere.</span></li>
+        <li>Forgetting flows/workflow consume the same transaction limits. <span class="fix">→ Budget all automation together.</span></li>
+        <li>Selecting unnecessary fields, inflating heap and rows. <span class="fix">→ Query only the fields you need.</span></li>
+        <li>Not realizing limits reset at transaction end. <span class="fix">→ Split work across transactions when needed.</span></li>
+        <li>Assuming <code>System.debug</code> is free. <span class="fix">→ Logging has size limits and CPU cost; trim it.</span></li>
+        <li>Recursive triggers re-running queries each pass. <span class="fix">→ Add a static recursion guard.</span></li>
+        <li>"It works in sandbox" with little data. <span class="fix">→ Sandbox volume hides limit problems.</span></li>
+        <li>Believing Support can raise core per-transaction limits. <span class="fix">→ The big ones are fixed for all tenants.</span></li>
+        <li>Confusing the 100-query limit with the 50,000-row limit. <span class="fix">→ They're separate ceilings; respect both.</span></li>
+      </ol>
+
+      <h3>Top 20 — Experienced</h3>
+      <ol class="mlist amber">
+        <li>Not consolidating multiple queries on the same object into one. <span class="fix">→ Combine filters; query once.</span></li>
+        <li>Re-querying identical data instead of caching it. <span class="fix">→ Store in a variable or static; reuse.</span></li>
+        <li>Aggregating in Apex by loading all rows. <span class="fix">→ Use aggregate SOQL (<code>COUNT</code>, <code>SUM</code>, <code>GROUP BY</code>).</span></li>
+        <li>Returning a <code>List</code> from Batch <code>start()</code>. <span class="fix">→ Return a <code>QueryLocator</code> to stream millions.</span></li>
+        <li>Doing callouts inside a loop. <span class="fix">→ Respect the 100-callout cap and 120 s cumulative timeout; batch them.</span></li>
+        <li>Firing <code>@future</code>/Queueable per record. <span class="fix">→ One async job per chunk, not per record.</span></li>
+        <li>No recursion guard, so triggers re-consume limits. <span class="fix">→ Use a static boolean/set guard.</span></li>
+        <li>Ignoring cumulative CPU across trigger handlers. <span class="fix">→ Profile CPU; consolidate logic.</span></li>
+        <li>Loading large related lists into heap needlessly. <span class="fix">→ Query lean; process in chunks.</span></li>
+        <li>Not guarding heavy ops with the <code>Limits</code> class. <span class="fix">→ Check headroom; defer before the wall.</span></li>
+        <li>Violating callout-before-DML ordering rules. <span class="fix">→ Sequence callouts and DML correctly; use async.</span></li>
+        <li>Trigger logic that ignores the 200-record batch boundary. <span class="fix">→ Design for partial batches and recursion.</span></li>
+        <li>Doing synchronously what could be async. <span class="fix">→ Defer non-urgent work to fresh-limit transactions.</span></li>
+        <li>Over-querying in utility methods called many times. <span class="fix">→ Query once at the top; pass data down.</span></li>
+        <li>Exceeding async heap (12 MB) with huge maps. <span class="fix">→ Chunk data even in async.</span></li>
+        <li>Relying on <code>getQueryLocator</code> beyond 10k outside Batch. <span class="fix">→ Use Batch Apex for large sets.</span></li>
+        <li>Chaining 50+ queueables/futures in one transaction. <span class="fix">→ Respect the per-transaction async cap; bound chains.</span></li>
+        <li>Assuming managed-package triggers won't use your budget. <span class="fix">→ They share the transaction's limits.</span></li>
+        <li>Ignoring the per-24h async/API quota at volume. <span class="fix">→ Budget daily quotas in the design.</span></li>
+        <li>Not making async idempotent, so retries double the cost. <span class="fix">→ Design safe re-execution.</span></li>
+      </ol>
+
+      <h3>Top 20 — Senior / Architect</h3>
+      <ol class="mlist red">
+        <li>Designing synchronous processing for inherently bulk workloads. <span class="fix">→ Async-first architecture for volume.</span></li>
+        <li>No asynchronous strategy, so the design can't scale. <span class="fix">→ Batch/Queueable/Events as core patterns.</span></li>
+        <li>Not budgeting limits per-transaction during design. <span class="fix">→ Make limits a first-class design constraint.</span></li>
+        <li>Unbounded queueable chains. <span class="fix">→ Cap depth/volume; add circuit breakers.</span></li>
+        <li>Per-record async in integrations, exhausting daily quota. <span class="fix">→ Aggregate into chunked async jobs.</span></li>
+        <li>No trigger framework / bulkification standard. <span class="fix">→ Enforce one-trigger-per-object, handler patterns.</span></li>
+        <li>Ignoring CPU as the binding constraint in automation-heavy orgs. <span class="fix">→ Monitor and consolidate automation.</span></li>
+        <li>No production-volume load testing before go-live. <span class="fix">→ Test at realistic scale.</span></li>
+        <li>Heavy computation in Apex instead of offloading. <span class="fix">→ Move compute off-platform; integrate.</span></li>
+        <li>No monitoring/alerting on limit-consumption trends. <span class="fix">→ Instrument and watch the meters.</span></li>
+        <li>Uncontrolled cross-object trigger recursion. <span class="fix">→ Central recursion control.</span></li>
+        <li>Not isolating managed-package automation impact. <span class="fix">→ Assess package limit cost on hot objects.</span></li>
+        <li>Building rollups in Apex where declarative/async fits. <span class="fix">→ Use the right rollup mechanism.</span></li>
+        <li>No batch-concurrency / flex-queue strategy (5 concurrent cap). <span class="fix">→ Orchestrate batch scheduling.</span></li>
+        <li>Synchronous callouts holding transactions open under load. <span class="fix">→ Async callout patterns.</span></li>
+        <li>Treating limits as edge cases, not design drivers. <span class="fix">→ Design from the limits outward.</span></li>
+        <li>No governance over who adds automation to hot objects. <span class="fix">→ Change control on shared objects.</span></li>
+        <li>Mixing real-time and bulk on one path with no buffer. <span class="fix">→ Separate and stage via async.</span></li>
+        <li>Ignoring order-of-execution re-entrancy multiplying cost. <span class="fix">→ Model the full save lifecycle.</span></li>
+        <li>Non-idempotent async so retries compound quota/limit use. <span class="fix">→ Idempotent, replay-safe jobs.</span></li>
+      </ol>
+    </section>
+
+    <!-- ===== PHASE 9 ===== -->
+    <section class="phase" id="p9">
+      <div class="phase-head"><span class="phase-num">P09</span>
+        <div><h2>Debugging Real Production Issues</h2><div class="sub">Reading the meter when something throws — and finding the culprit fast.</div></div>
+      </div>
+
+      <h3>The exception messages and what they mean</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Exception</th><th>What you exceeded</th><th>First fix to try</th></tr></thead>
+        <tbody>
+          <tr><td><code>Too many SOQL queries: 101</code></td><td>100-query cap (SOQL in a loop, or stacked automation).</td><td>Bulkify; consolidate queries; check for queries in triggers/flows that also fire.</td></tr>
+          <tr><td><code>Too many DML statements: 151</code></td><td>150-statement cap (DML in a loop).</td><td>Collect records, DML once on the list.</td></tr>
+          <tr><td><code>Too many query rows: 50001</code></td><td>50,000-row retrieval cap.</td><td>Filter selectively; use Batch Apex for large sets; aggregate.</td></tr>
+          <tr><td><code>Too many DML rows: 10001</code></td><td>10,000-row DML cap.</td><td>Chunk the DML; move to Batch Apex.</td></tr>
+          <tr><td><code>Apex CPU time limit exceeded</code></td><td>10,000 ms (sync) cumulative CPU.</td><td>Profile and consolidate logic; move compute async; reduce loops.</td></tr>
+          <tr><td><code>Apex heap size too large</code></td><td>6 MB (sync) memory.</td><td>Query fewer fields/rows; process in chunks; use QueryLocator in Batch.</td></tr>
+          <tr><td><code>Too many callouts: 101</code> / <code>callout timeout</code></td><td>100 callouts or 120 s cumulative.</td><td>Batch callouts; use async; cache responses.</td></tr>
+          <tr><td><code>Too many future calls: 51</code></td><td>50 @future per transaction.</td><td>Batch async work; use Queueable/Batch instead of many futures.</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="call gov">
+        <div class="ct">▲ CPU time is the sneaky one</div>
+        <p>Unlike query/DML counts, CPU time is <em>cumulative across every line of Apex, flow, and managed-package automation</em> in the transaction, and it varies with data size — so it fails intermittently, only on big records, and is hard to reproduce. When a limit error is intermittent and volume-correlated, suspect CPU first.</p>
+      </div>
+
+      <h3>Tools to find the culprit</h3>
+      <ul>
+        <li><strong>Debug logs → <code class="inline">LIMIT_USAGE_FOR_NS</code> lines.</strong> At the end of each namespace's execution, the log prints exactly how much of every limit was consumed. This is the single best instrument — it tells you which resource and which namespace (yours vs. a package) burned the budget.</li>
+        <li><strong>The <code class="inline">Limits</code> class.</strong> Sprinkle <code class="inline">System.debug(Limits.getQueries())</code> at checkpoints to see where consumption spikes.</li>
+        <li><strong>Developer Console → Execution log + "Limits" panel.</strong> Visualizes per-transaction consumption after a run.</li>
+        <li><strong>Apex Replay Debugger.</strong> Step through the transaction to find the exact line that crosses the line.</li>
+        <li><strong>Event Monitoring / Apex Exception emails.</strong> Surfaces limit exceptions happening in production you can't see live.</li>
+      </ul>
+
+      <div class="call note">
+        <div class="ct">● Debugging workflow</div>
+        <p>(1) Read the exception to learn <em>which</em> limit. (2) Open the debug log and find the <code class="inline">LIMIT_USAGE_FOR_NS</code> block to learn <em>which namespace</em> and how much. (3) Trace to the loop/handler responsible. (4) Apply the matching fix (bulkify / batch / async / consolidate). (5) Re-test at production volume.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 10 ===== -->
+    <section class="phase" id="p10">
+      <div class="phase-head"><span class="phase-num">P10</span>
+        <div><h2>Performance Optimization</h2><div class="sub">bad → better → best → architect, framed as a shrinking limit budget.</div></div>
+      </div>
+
+      <h3>Worked example: "recalculate a total on every account from its child records"</h3>
+
+      <h4>① Bad — query + DML per account, in a loop</h4>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">tier1_bad.cls</span></div><code><span class="kw">for</span> (<span class="ty">Account</span> a : accounts) {
+    <span class="ty">Integer</span> total = [<span class="kw">SELECT</span> <span class="fn2">COUNT</span>() <span class="kw">FROM</span> Contact <span class="kw">WHERE</span> AccountId = :a.Id]; <span class="cm">// query/loop</span>
+    a.Contact_Count__c = total;
+    <span class="kw">update</span> a;   <span class="cm">// DML/loop → double limit abuse</span>
+}
+<span class="cm">// 200 accounts = 200 queries + 200 DML = TWO limits blown.</span></code></pre>
+
+      <h4>② Better — aggregate query + one bulk DML</h4>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">tier2_better.cls</span></div><code><span class="cm">// ONE aggregate query groups counts by parent</span>
+<span class="ty">Map</span>&lt;<span class="ty">Id</span>, <span class="ty">Integer</span>&gt; counts = <span class="kw">new</span> <span class="ty">Map</span>&lt;<span class="ty">Id</span>, <span class="ty">Integer</span>&gt;();
+<span class="kw">for</span> (<span class="ty">AggregateResult</span> ar : [
+        <span class="kw">SELECT</span> AccountId aid, <span class="fn2">COUNT</span>(Id) c <span class="kw">FROM</span> Contact
+        <span class="kw">WHERE</span> AccountId <span class="kw">IN</span> :accountIds <span class="kw">GROUP BY</span> AccountId]) {
+    counts.put((<span class="ty">Id</span>)ar.get(<span class="st">'aid'</span>), (<span class="ty">Integer</span>)ar.get(<span class="st">'c'</span>));
+}
+<span class="kw">for</span> (<span class="ty">Account</span> a : accounts) a.Contact_Count__c = counts.get(a.Id);
+<span class="kw">update</span> accounts;   <span class="cm">// 1 query + 1 DML, any volume up to limits</span></code></pre>
+
+      <h4>③ Best — async Batch for large volumes</h4>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">tier3_best.cls</span></div><code><span class="kw">global class</span> <span class="ty">RollupBatch</span> <span class="kw">implements</span> <span class="ty">Database.Batchable</span>&lt;<span class="ty">SObject</span>&gt; {
+    <span class="kw">global</span> <span class="ty">Database.QueryLocator</span> start(<span class="ty">Database.BatchableContext</span> bc) {
+        <span class="kw">return</span> <span class="ty">Database</span>.getQueryLocator(<span class="st">'SELECT Id FROM Account'</span>); <span class="cm">// up to 50M</span>
+    }
+    <span class="kw">global</span> <span class="kw">void</span> execute(<span class="ty">Database.BatchableContext</span> bc, <span class="ty">List</span>&lt;<span class="ty">Account</span>&gt; scope) {
+        <span class="cm">// each chunk = fresh limits; aggregate + bulk DML per chunk</span>
+    }
+    <span class="kw">global</span> <span class="kw">void</span> finish(<span class="ty">Database.BatchableContext</span> bc) {}
+}</code></pre>
+
+      <h4>④ Architect — don't recompute at all</h4>
+      <div class="call arch">
+        <div class="ct">✓ Architect tier</div>
+        <p>The cheapest limit budget is the one you never spend. Rather than recomputing counts: use a <strong>Roll-Up Summary field</strong> (declarative, zero Apex, zero limits) where the relationship allows; or maintain the count <strong>incrementally</strong> in the child trigger (+1/−1 on insert/delete) so you touch one parent instead of scanning all children; or offload heavy aggregation to an external system and sync the result. The best engineers redesign so the expensive transaction disappears entirely.</p>
+      </div>
+
+      <h3>The limit-budget ladder</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Tier</th><th>Query cost</th><th>DML cost</th><th>Scales to</th></tr></thead>
+        <tbody>
+          <tr><td>Bad</td><td>N (per record)</td><td>N (per record)</td><td>Fails past ~100 records.</td></tr>
+          <tr><td>Better</td><td>1 (aggregate)</td><td>1 (bulk)</td><td>Up to per-transaction row limits.</td></tr>
+          <tr><td>Best</td><td>1 / chunk</td><td>1 / chunk</td><td>Millions, via fresh-limit chunks.</td></tr>
+          <tr><td>Architect</td><td>0 (declarative/incremental)</td><td>minimal</td><td>Effectively unbounded; nothing to recompute.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ===== PHASE 11 ===== -->
+    <section class="phase" id="p11">
+      <div class="phase-head"><span class="phase-num">P11</span>
+        <div><h2>The Security Angle</h2><div class="sub">Limits aren't a security feature by accident — they're a deliberate availability control.</div></div>
+      </div>
+
+      <p>Most lessons treat governor limits purely as a performance topic. From an architect's seat, they're also a <strong>security and resilience mechanism</strong> — specifically for the "A" (availability) in the security triad.</p>
+
+      <h3>Limits as denial-of-service protection</h3>
+      <p>Without limits, a single tenant — maliciously or accidentally — could write code that consumes unbounded CPU, memory, or database throughput and degrade the shared instance for every other customer. That is a textbook <strong>resource-exhaustion / denial-of-service</strong> condition. Governor limits cap the blast radius of any one transaction, guaranteeing that no tenant can starve the others. In a multi-tenant platform, per-transaction limits are the primary defense of availability.</p>
+
+      <div class="call why">
+        <div class="ct">◆ Why limit exceptions can't be caught</div>
+        <p>You cannot <code class="inline">catch</code> a governor limit exception and continue. This is intentional: if code could trap the "too many queries" exception and keep going, it could circumvent the cap and re-introduce the very resource abuse limits exist to prevent. Making them uncatchable and transaction-fatal closes that loophole. The limit is enforced by the runtime, not by your goodwill.</p>
+      </div>
+
+      <h3>Where limits and the security model intersect</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Point</th><th>What to know</th></tr></thead>
+        <tbody>
+          <tr><td><strong>User mode vs. system mode</strong></td><td>Running <code>with sharing</code>/<code>WITH USER_MODE</code> changes <em>record/field access</em>, not your governor limits. Security context and resource budget are independent dimensions.</td></tr>
+          <tr><td><strong>Don't suppress limit signals</strong></td><td>Hiding or swallowing limit-related failures (e.g., catching broad exceptions to mask them) can turn a loud, safe rollback into silent data corruption. Let limit failures surface.</td></tr>
+          <tr><td><strong>Idempotency for retries</strong></td><td>When async jobs hit limits/quotas and retry, non-idempotent logic can double-process. Replay-safe design is both a reliability and a data-integrity control.</td></tr>
+          <tr><td><strong>Untrusted bulk input</strong></td><td>Integrations accepting external bulk data must assume worst-case volume; design limit-safe paths so a flood of input can't trigger cascading rollbacks or quota exhaustion.</td></tr>
+          <tr><td><strong>Fail closed, not open</strong></td><td>A limit exception rolls the transaction back — the platform fails closed (no partial commit). Lean on that: it's safer than ad-hoc error handling that might leave half-written state.</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="call arch">
+        <div class="ct">✓ Architect framing</div>
+        <p>Limits enforce <em>fairness</em> (no noisy neighbor), <em>availability</em> (no resource exhaustion), and <em>integrity</em> (all-or-nothing rollback). Treating them as a pure annoyance misses that they're load-bearing for the platform's security posture — and that designing within them is itself a security practice.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 12 ===== -->
+    <section class="phase" id="p12">
+      <div class="phase-head"><span class="phase-num">P12</span>
+        <div><h2>Interview Preparation</h2><div class="sub">What's asked at each level, with model answers.</div></div>
+      </div>
+
+      <h3>Junior / entry</h3>
+      <div class="faq">
+        <details><summary><span class="q">Q</span>What are governor limits and why do they exist?</summary><div class="ans"><p>Per-transaction caps Salesforce enforces on resources (SOQL, DML, rows, CPU, heap, callouts, etc.). They exist because the platform is multi-tenant: shared CPU/memory/database mean one tenant's runaway code could harm others, so the platform caps per-transaction usage. They're the enforcement arm of multi-tenancy.</p></div></details>
+        <details><summary><span class="q">Q</span>Name the most important limits and their values.</summary><div class="ans"><p>Synchronous, per-transaction: 100 SOQL queries, 150 DML statements, 50,000 SOQL rows, 10,000 DML rows, 10,000 ms CPU, 6 MB heap. Async roughly doubles SOQL (200), heap (12 MB), and CPU (60 s).</p></div></details>
+        <details><summary><span class="q">Q</span>How do you avoid the SOQL-in-a-loop problem?</summary><div class="ans"><p>Move the query out of the loop and query once using <code>IN</code> on a collection of Ids, then build a Map to access related records — making query count constant regardless of volume (bulkification).</p></div></details>
+      </div>
+
+      <h3>Mid-level</h3>
+      <div class="faq">
+        <details><summary><span class="q">Q</span>What exactly is a "transaction," and when do limits reset?</summary><div class="ans"><p>A single execution context: one entry point (record save, anonymous Apex, API call, async job) plus everything it synchronously fires, committing or rolling back atomically. Core limits reset to zero at the start of each transaction. Crucially, each Batch <code>execute()</code> chunk, each Queueable, and each future is its own transaction with fresh limits.</p></div></details>
+        <details><summary><span class="q">Q</span>Can you catch a governor limit exception?</summary><div class="ans"><p>No. <code>System.LimitException</code> for governor limits can't be caught and handled to continue — by design, so code can't circumvent the cap. It rolls the transaction back. The fix is to write code that stays within budget, or use the <code>Limits</code> class to defer work before hitting the wall.</p></div></details>
+        <details><summary><span class="q">Q</span>How does Batch Apex get around the 50,000-row limit?</summary><div class="ans"><p><code>start()</code> returns a <code>Database.QueryLocator</code> addressing up to 50 million records; the row limit doesn't apply to the locator. The platform streams records to <code>execute()</code> in chunks (default 200), and each chunk runs as a separate transaction with its own fresh governor limits. It converts one impossible transaction into many governed ones.</p></div></details>
+        <details><summary><span class="q">Q</span>Why is CPU time often the hardest limit to manage?</summary><div class="ans"><p>Because it accumulates across <em>all</em> Apex, flows, and managed-package automation in the transaction and scales with data size, so it fails intermittently and only on large records. Query/DML counts are discrete and easy to spot; CPU is diffuse. You manage it by consolidating logic and pushing heavy compute async (where the limit is 60 s).</p></div></details>
+      </div>
+
+      <h3>Senior / Architect</h3>
+      <div class="faq">
+        <details><summary><span class="q">Q</span>How do governor limits shape your overall architecture?</summary><div class="ans"><p>They're a first-class design constraint. I budget per-transaction limits during design, enforce a trigger framework and bulkification standard, push volume to asynchronous patterns (Batch/Queueable/Platform Events), separate real-time from bulk paths, design idempotent replay-safe async, and monitor limit consumption in production. I also account for per-24-hour async/API quotas, not just per-transaction limits.</p></div></details>
+        <details><summary><span class="q">Q</span>Differentiate per-transaction limits from per-24-hour limits.</summary><div class="ans"><p>Per-transaction limits (SOQL/DML/rows/CPU/heap) reset every transaction and govern a single unit of work. Per-24-hour limits are org-wide quotas (async executions, API calls, concurrent batch jobs, long-running sync requests) that throttle volume over a day. A design can be bulk-safe per-transaction yet still exhaust daily quotas under high volume; both must be budgeted.</p></div></details>
+        <details><summary><span class="q">Q</span>How do limits relate to platform security?</summary><div class="ans"><p>They're an availability control: capping per-transaction resources prevents resource-exhaustion/DoS by any tenant, protecting the shared instance. Their uncatchability prevents circumvention, and the all-or-nothing rollback protects data integrity by failing closed. Designing within limits is part of designing a resilient, secure system.</p></div></details>
+        <details><summary><span class="q">Q</span>A managed package and your code share a transaction and you're hitting CPU limits. What do you do?</summary><div class="ans"><p>First confirm attribution via <code>LIMIT_USAGE_FOR_NS</code> in debug logs to see each namespace's consumption. Then reduce your own footprint (consolidate handlers, remove redundant queries, move compute async), minimize triggering the package on bulk paths, sequence operations to avoid re-entrancy, and if the package itself is the dominant cost, engage the vendor or isolate the package's automation from high-volume operations.</p></div></details>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 13 ===== -->
+    <section class="phase" id="p13">
+      <div class="phase-head"><span class="phase-num">P13</span>
+        <div><h2>Real Project Scenarios</h2><div class="sub">Limit-driven decisions you'll actually make on a delivery.</div></div>
+      </div>
+
+      <h3>Scenario A — "The trigger passes tests but fails on data import"</h3>
+      <p><strong>Situation:</strong> Unit tests pass, but importing 200-record batches throws <code class="inline">Too many SOQL queries: 101</code>. <strong>Why:</strong> the trigger queries per record; a 200-record batch issues 200 queries. <strong>Architect move:</strong> bulkify the trigger to a constant query count, add a test that inserts 200+ records to lock it in, and audit other automation on the object that shares the budget. The unit test gave false confidence because it used too few records.</p>
+
+      <h3>Scenario B — "We need to process 30 million records nightly"</h3>
+      <p><strong>Situation:</strong> A nightly recalculation must cover tens of millions of rows. <strong>Why no synchronous option exists:</strong> the 50,000-row and CPU limits make it impossible in one transaction. <strong>Architect move:</strong> Batch Apex with a QueryLocator over all rows, tuned chunk size, each chunk getting fresh limits; schedule it; make it idempotent so a failed chunk can re-run. The limit dictated the architecture, not just tuned it.</p>
+
+      <h3>Scenario C — "Our integration started silently dropping syncs"</h3>
+      <p><strong>Situation:</strong> Per-record <code class="inline">@future</code> syncs work normally but fail during a 500k-record mass update. <strong>Why:</strong> the org blew its per-24-hour asynchronous execution quota. <strong>Architect move:</strong> aggregate syncs into chunked async jobs (one job per N records), stage them under the daily quota, and add monitoring/alerting on async consumption. This is a quota problem, distinct from per-transaction limits — diagnosing the right category was the key.</p>
+
+      <h3>Scenario D — "Order saves time out only for big customers"</h3>
+      <p><strong>Situation:</strong> Saving large orders intermittently throws CPU-time exceptions; small orders are fine. <strong>Why:</strong> stacked triggers, flows, and a managed package cumulatively exceed 10,000 ms on large records. <strong>Architect move:</strong> profile with <code class="inline">LIMIT_USAGE_FOR_NS</code>, consolidate redundant automation, move heavy computation to an async job, and govern what's allowed to run on the hot object. The cumulative, data-dependent nature made it intermittent and hard to catch — classic CPU.</p>
+
+      <div class="call arch">
+        <div class="ct">✓ The throughline</div>
+        <p>Every scenario is a diagnosis problem first: is this <em>per-record work</em> (bulkify), <em>volume too large for one transaction</em> (Batch), <em>too many async jobs</em> (daily quota), or <em>cumulative CPU/heap</em> (consolidate + async)? Name the category correctly and the fix is almost automatic.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 14 ===== -->
+    <section class="phase" id="p14">
+      <div class="phase-head"><span class="phase-num">P14</span>
+        <div><h2>Best Practices (and the "Why")</h2><div class="sub">Each rule traces back to a specific limit it protects.</div></div>
+      </div>
+      <div class="tbl"><table>
+        <thead><tr><th>Practice</th><th>Which limit it protects &amp; why</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Never put SOQL or DML inside loops</strong></td><td>Protects the 100-query / 150-DML caps; loop-based cost scales with data and detonates at volume.</td></tr>
+          <tr><td><strong>Bulkify: query once with <code>IN</code>, DML once on a list</strong></td><td>Makes query/DML count constant regardless of record volume — the universal limit-safe shape.</td></tr>
+          <tr><td><strong>Use Maps to relate records without re-querying</strong></td><td>Avoids repeat queries (100-query cap) by giving O(1) access to related data.</td></tr>
+          <tr><td><strong>Query only the fields and rows you need</strong></td><td>Protects heap (6 MB) and the 50,000-row cap; lean queries are cheaper on every axis.</td></tr>
+          <tr><td><strong>Use aggregate SOQL instead of counting in Apex</strong></td><td>Avoids loading rows into heap and burning CPU to compute what the database can.</td></tr>
+          <tr><td><strong>Move bulk/heavy work to async (Batch/Queueable)</strong></td><td>Each async transaction gets fresh, higher limits; splitting work across transactions is the sanctioned escape valve.</td></tr>
+          <tr><td><strong>Use Batch with a QueryLocator for large data sets</strong></td><td>Bypasses the 50,000-row cap (up to 50M) and gives each chunk its own fresh limits.</td></tr>
+          <tr><td><strong>Add recursion guards (static flags)</strong></td><td>Stops triggers re-firing and re-consuming the query/DML/CPU budget within one transaction.</td></tr>
+          <tr><td><strong>One trigger per object + a handler framework</strong></td><td>Centralizes and consolidates automation so cumulative query/DML/CPU stays controlled and predictable.</td></tr>
+          <tr><td><strong>Never make callouts in a loop</strong></td><td>Protects the 100-callout cap and 120 s cumulative timeout; batch callouts and use async.</td></tr>
+          <tr><td><strong>Guard heavy ops with the <code>Limits</code> class</strong></td><td>Lets you detect low headroom and defer to async <em>before</em> the uncatchable exception fires.</td></tr>
+          <tr><td><strong>Budget per-24-hour async/API quotas, not just per-transaction</strong></td><td>High-volume designs can be bulk-safe yet still exhaust daily org quotas.</td></tr>
+          <tr><td><strong>Always test at production-scale volume (200+ / bulk)</strong></td><td>Limit failures are invisible with small data; volume tests expose loop-based and cumulative limits.</td></tr>
+          <tr><td><strong>Make async idempotent</strong></td><td>So retries after a limit/quota hit don't double-process or compound consumption.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ===== PHASE 15 ===== -->
+    <section class="phase" id="p15">
+      <div class="phase-head"><span class="phase-num">P15</span>
+        <div><h2>Hidden Details &amp; Traps</h2><div class="sub">The non-obvious truths that catch even experienced developers.</div></div>
+      </div>
+
+      <div class="call trap">
+        <div class="ct">✖ Trap 1 — "It passed unit tests, so it's limit-safe"</div>
+        <p>Tests with one or two records never exercise the loop-based limits that 200-record batches do. A passing test suite is <em>not</em> proof of bulk-safety. Always include a test that inserts/updates 200+ records.</p>
+      </div>
+      <div class="call trap">
+        <div class="ct">✖ Trap 2 — Limits are cumulative across code you don't own</div>
+        <p>Your trigger, a colleague's trigger, three flows, and a managed package on the same object <em>all</em> draw from one transaction's budget. You can write perfect code and still hit a limit because of what else fires on the save. Design defensively and know what's installed.</p>
+      </div>
+      <div class="call trap">
+        <div class="ct">✖ Trap 3 — You can't catch your way out</div>
+        <p>Wrapping risky code in <code class="inline">try/catch</code> does not save you from governor limit exceptions — they're uncatchable and roll the transaction back. The only fix is to not exceed the limit. (You <em>can</em> use the <code class="inline">Limits</code> class to proactively avoid it.)</p>
+      </div>
+      <div class="call trap">
+        <div class="ct">✖ Trap 4 — DML statements vs. DML rows are different limits</div>
+        <p>People conflate them. <code class="inline">update bigList;</code> on 9,000 records is <strong>1 statement</strong> (under 150) and <strong>9,000 rows</strong> (under 10,000) — totally fine. But 200 separate <code class="inline">update</code> calls is 200 statements — fatal — even if each touches one row. Count statements <em>and</em> rows separately.</p>
+      </div>
+      <div class="call trap">
+        <div class="ct">✖ Trap 5 — Async is not "limit-free," and Queueable chaining is bounded</div>
+        <p>Async gets <em>higher</em> limits, not infinite ones, and within a running Queueable you can typically enqueue only one more job. Unbounded chaining or assuming "async = no limits" leads to surprise failures and runaway jobs.</p>
+      </div>
+      <div class="call trap">
+        <div class="ct">✖ Trap 6 — CPU time excludes waiting, includes everything else</div>
+        <p>CPU time measures Apex/automation processing on Salesforce servers; it does <em>not</em> count time spent waiting on callouts or database I/O. So a transaction can run for many seconds of wall-clock time yet have modest CPU — or burn the 10 s CPU cap in tight loops with almost no I/O. Don't equate elapsed time with CPU time.</p>
+      </div>
+      <div class="call note">
+        <div class="ct">● Subtle but useful</div>
+        <p>The single most leverage-rich habit is reading <code class="inline">LIMIT_USAGE_FOR_NS</code> in debug logs. It removes all guesswork — you see precisely which resource and which namespace consumed the budget, turning "why did this fail?" into a one-line answer.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 16 ===== -->
+    <section class="phase" id="p16">
+      <div class="phase-head"><span class="phase-num">P16</span>
+        <div><h2>50 Frequently Asked Questions</h2><div class="sub">Rapid-fire clarifications. Click any to expand.</div></div>
+      </div>
+      <div class="faq">
+        <details><summary><span class="q">01</span>What is a governor limit in one sentence?</summary><div class="ans"><p>A hard, per-transaction cap Salesforce enforces on a resource (queries, DML, rows, CPU, heap, callouts, etc.) to protect shared multi-tenant infrastructure.</p></div></details>
+        <details><summary><span class="q">02</span>Why does Salesforce have them?</summary><div class="ans"><p>Because it's multi-tenant; shared CPU/memory/database mean one tenant's runaway code could harm others. Limits prevent that.</p></div></details>
+        <details><summary><span class="q">03</span>How many SOQL queries are allowed per transaction?</summary><div class="ans"><p>100 synchronous, 200 asynchronous.</p></div></details>
+        <details><summary><span class="q">04</span>How many DML statements?</summary><div class="ans"><p>150 per transaction (sync and async).</p></div></details>
+        <details><summary><span class="q">05</span>How many records can SOQL return per transaction?</summary><div class="ans"><p>50,000 rows total.</p></div></details>
+        <details><summary><span class="q">06</span>How many records can DML process?</summary><div class="ans"><p>10,000 rows total per transaction.</p></div></details>
+        <details><summary><span class="q">07</span>What's the CPU time limit?</summary><div class="ans"><p>10,000 ms synchronous, 60,000 ms asynchronous.</p></div></details>
+        <details><summary><span class="q">08</span>What's the heap size limit?</summary><div class="ans"><p>6 MB synchronous, 12 MB asynchronous.</p></div></details>
+        <details><summary><span class="q">09</span>When do limits reset?</summary><div class="ans"><p>At the start of each transaction; the core limits are per-transaction.</p></div></details>
+        <details><summary><span class="q">10</span>What counts as one transaction?</summary><div class="ans"><p>One execution context: a record save + its triggers/flows, an anonymous Apex run, an API call, or a single async job — committing or rolling back atomically.</p></div></details>
+        <details><summary><span class="q">11</span>Do triggers and flows share my transaction's limits?</summary><div class="ans"><p>Yes — all automation in the transaction draws from one cumulative budget.</p></div></details>
+        <details><summary><span class="q">12</span>Can I catch a governor limit exception?</summary><div class="ans"><p>No. Governor limit exceptions can't be caught to continue; they roll the transaction back by design.</p></div></details>
+        <details><summary><span class="q">13</span>What is the #1 cause of limit exceptions?</summary><div class="ans"><p>SOQL or DML inside a loop, where cost scales with record count.</p></div></details>
+        <details><summary><span class="q">14</span>What is bulkification?</summary><div class="ans"><p>Designing code so it processes collections with a constant, small number of queries/DML regardless of record volume.</p></div></details>
+        <details><summary><span class="q">15</span>How many records can Trigger.new hold?</summary><div class="ans"><p>Up to 200 in a single trigger execution; design every trigger for batches.</p></div></details>
+        <details><summary><span class="q">16</span>What's the difference between DML statements and DML rows?</summary><div class="ans"><p>Statements (150) count <em>operations</em>; rows (10,000) count <em>records affected</em>. One <code>update</code> on 9,000 records is 1 statement / 9,000 rows.</p></div></details>
+        <details><summary><span class="q">17</span>How does async get higher limits?</summary><div class="ans"><p>Async transactions (Batch/Queueable/Future/Scheduled) run decoupled from a user, so the platform grants more SOQL (200), heap (12 MB), and CPU (60 s).</p></div></details>
+        <details><summary><span class="q">18</span>How does Batch Apex bypass the 50,000-row limit?</summary><div class="ans"><p><code>start()</code> returns a QueryLocator (up to 50M rows); records stream to <code>execute()</code> in chunks, each chunk a separate transaction with fresh limits.</p></div></details>
+        <details><summary><span class="q">19</span>What's the default Batch chunk size?</summary><div class="ans"><p>200 records per <code>execute()</code>; you can set it (e.g., lower for heavy per-record work).</p></div></details>
+        <details><summary><span class="q">20</span>How many callouts per transaction?</summary><div class="ans"><p>100, with a cumulative timeout of 120 seconds.</p></div></details>
+        <details><summary><span class="q">21</span>How many @future calls per transaction?</summary><div class="ans"><p>50.</p></div></details>
+        <details><summary><span class="q">22</span>How many Queueable jobs can I enqueue per transaction?</summary><div class="ans"><p>50 from a synchronous context; typically only 1 from within a running Queueable (enabling controlled chaining).</p></div></details>
+        <details><summary><span class="q">23</span>How many sendEmail invocations?</summary><div class="ans"><p>10 per transaction.</p></div></details>
+        <details><summary><span class="q">24</span>What's the max transaction execution time?</summary><div class="ans"><p>10 minutes.</p></div></details>
+        <details><summary><span class="q">25</span>How do I check my current usage in code?</summary><div class="ans"><p>The <code>Limits</code> class: e.g., <code>Limits.getQueries()</code> / <code>Limits.getLimitQueries()</code> and equivalents for DML, rows, CPU, heap, callouts.</p></div></details>
+        <details><summary><span class="q">26</span>What's the best tool to see what consumed my limits?</summary><div class="ans"><p>The <code>LIMIT_USAGE_FOR_NS</code> lines in debug logs — they show usage per namespace.</p></div></details>
+        <details><summary><span class="q">27</span>Why is CPU time so tricky?</summary><div class="ans"><p>It's cumulative across all Apex/flows/packages and scales with data, so it fails intermittently and only on large records.</p></div></details>
+        <details><summary><span class="q">28</span>Does CPU time include callout waiting?</summary><div class="ans"><p>No — CPU measures processing on Salesforce servers, not time spent waiting on callouts or I/O.</p></div></details>
+        <details><summary><span class="q">29</span>Are there limits that aren't per-transaction?</summary><div class="ans"><p>Yes — per-24-hour org-wide quotas: async executions, API calls, concurrent batch jobs, and long-running synchronous request concurrency.</p></div></details>
+        <details><summary><span class="q">30</span>What's the per-24-hour async execution limit?</summary><div class="ans"><p>250,000 or (user licenses × 200), whichever is greater.</p></div></details>
+        <details><summary><span class="q">31</span>How many Batch jobs can run concurrently?</summary><div class="ans"><p>Up to 5 active concurrently, with additional jobs held in the flex queue.</p></div></details>
+        <details><summary><span class="q">32</span>Can Support raise my limits?</summary><div class="ans"><p>Core per-transaction limits are fixed for all tenants. Some allocations (API, storage, email) scale by edition/licenses.</p></div></details>
+        <details><summary><span class="q">33</span>Do managed packages use my limit budget?</summary><div class="ans"><p>Yes — any automation firing in the same transaction shares the cumulative budget.</p></div></details>
+        <details><summary><span class="q">34</span>How do I avoid recursive triggers eating limits?</summary><div class="ans"><p>Use a static recursion guard (boolean or set) so the handler runs only once per transaction.</p></div></details>
+        <details><summary><span class="q">35</span>Should heavy logic be synchronous or async?</summary><div class="ans"><p>Push heavy/bulk logic async to get fresh, higher limits and avoid blocking the user transaction.</p></div></details>
+        <details><summary><span class="q">36</span>What's the row limit for Database.getQueryLocator outside Batch?</summary><div class="ans"><p>10,000 rows in a standard transaction; use Batch Apex for larger sets.</p></div></details>
+        <details><summary><span class="q">37</span>Why use aggregate queries?</summary><div class="ans"><p>They compute counts/sums in the database, avoiding loading rows into heap and burning CPU in Apex.</p></div></details>
+        <details><summary><span class="q">38</span>What happens to my data when a limit is hit?</summary><div class="ans"><p>The transaction throws and rolls back entirely — no partial commit (fail-closed).</p></div></details>
+        <details><summary><span class="q">39</span>Does <code>with sharing</code> change my limits?</summary><div class="ans"><p>No. Sharing/USER_MODE changes record/field access, not resource limits — they're independent.</p></div></details>
+        <details><summary><span class="q">40</span>Are limits a security feature?</summary><div class="ans"><p>Effectively yes — they're an availability control preventing resource-exhaustion/DoS, and the rollback protects integrity.</p></div></details>
+        <details><summary><span class="q">41</span>What's the SOSL query limit?</summary><div class="ans"><p>20 SOSL queries per transaction, max 2,000 records per SOSL query.</p></div></details>
+        <details><summary><span class="q">42</span>How do I handle a flood of integration data safely?</summary><div class="ans"><p>Assume worst-case volume, bulkify the inbound path, and chunk processing into async jobs that respect daily quotas.</p></div></details>
+        <details><summary><span class="q">43</span>Why does my code fail at 200 records but pass at 50?</summary><div class="ans"><p>Loop-based queries/DML scale with record count; somewhere between 50 and 200 you cross the cap.</p></div></details>
+        <details><summary><span class="q">44</span>What's the relationship between limits and the order of execution?</summary><div class="ans"><p>Everything in the save lifecycle (triggers, flows, workflow, etc.) runs in the same transaction and shares its cumulative limits.</p></div></details>
+        <details><summary><span class="q">45</span>Can I increase heap by going async?</summary><div class="ans"><p>Yes — async heap is 12 MB vs. 6 MB sync, but it's still finite; chunk very large data.</p></div></details>
+        <details><summary><span class="q">46</span>What's a recursion guard pattern?</summary><div class="ans"><p>A static variable checked at the top of a trigger handler to ensure logic executes once per transaction.</p></div></details>
+        <details><summary><span class="q">47</span>How do I make async jobs safe to retry?</summary><div class="ans"><p>Design them idempotent — re-running produces the same result without double-processing.</p></div></details>
+        <details><summary><span class="q">48</span>What single habit prevents most limit bugs?</summary><div class="ans"><p>Never put SOQL/DML in loops — bulkify everything from the start.</p></div></details>
+        <details><summary><span class="q">49</span>What's the fastest way to diagnose a limit failure?</summary><div class="ans"><p>Read the exception (which limit) then the <code>LIMIT_USAGE_FOR_NS</code> log block (which namespace/how much), then trace to the loop/handler.</p></div></details>
+        <details><summary><span class="q">50</span>How does this connect to multi-tenancy and Apex?</summary><div class="ans"><p>Limits are multi-tenancy's enforcement arm (Lesson 02) and the reason Apex code must be bulk-safe, async-aware, and efficient. They're the physics every Apex pattern is shaped by.</p></div></details>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 17 ===== -->
+    <section class="phase" id="p17">
+      <div class="phase-head"><span class="phase-num">P17</span>
+        <div><h2>Knowledge Check</h2><div class="sub">20 MCQ · 10 coding · 10 scenario · 5 debugging · 5 architecture. Attempt first — solutions are hidden until you click.</div></div>
+      </div>
+
+      <h3>Part A — 20 Multiple Choice</h3>
+      <div class="faq">
+        <details><summary><span class="q">MCQ 01</span>Governor limits are enforced: (a) per day (b) per transaction (c) per user (d) per class</summary><div class="ans"><p><strong>(b).</strong> The core limits reset at the start of every transaction.</p></div></details>
+        <details><summary><span class="q">MCQ 02</span>Synchronous SOQL query limit per transaction: (a) 50 (b) 100 (c) 150 (d) 200</summary><div class="ans"><p><strong>(b).</strong> 100 sync (200 async).</p></div></details>
+        <details><summary><span class="q">MCQ 03</span>DML statement limit per transaction: (a) 100 (b) 150 (c) 10,000 (d) 50,000</summary><div class="ans"><p><strong>(b).</strong> 150 statements; 10,000 is the DML <em>rows</em> limit.</p></div></details>
+        <details><summary><span class="q">MCQ 04</span>Total SOQL rows returned per transaction: (a) 10,000 (b) 2,000 (c) 50,000 (d) unlimited</summary><div class="ans"><p><strong>(c).</strong> 50,000 rows.</p></div></details>
+        <details><summary><span class="q">MCQ 05</span>Synchronous CPU time limit: (a) 6,000 ms (b) 10,000 ms (c) 60,000 ms (d) 120,000 ms</summary><div class="ans"><p><strong>(b).</strong> 10,000 ms sync; 60,000 ms async.</p></div></details>
+        <details><summary><span class="q">MCQ 06</span>Synchronous heap size limit: (a) 3 MB (b) 6 MB (c) 12 MB (d) 100 MB</summary><div class="ans"><p><strong>(b).</strong> 6 MB sync; 12 MB async.</p></div></details>
+        <details><summary><span class="q">MCQ 07</span>The #1 cause of limit exceptions is: (a) too many classes (b) SOQL/DML inside loops (c) long variable names (d) comments</summary><div class="ans"><p><strong>(b).</strong> Loop-based queries/DML scale with record count.</p></div></details>
+        <details><summary><span class="q">MCQ 08</span>Can you catch a governor limit exception and continue? (a) yes always (b) no, by design (c) only in async (d) only with sharing</summary><div class="ans"><p><strong>(b).</strong> Uncatchable to prevent circumvention; it rolls back.</p></div></details>
+        <details><summary><span class="q">MCQ 09</span>Trigger.new can contain up to: (a) 1 (b) 50 (c) 200 (d) 10,000 records</summary><div class="ans"><p><strong>(c).</strong> Up to 200 per execution.</p></div></details>
+        <details><summary><span class="q">MCQ 10</span>One <code>update</code> on 9,000 records counts as: (a) 9,000 statements (b) 1 statement / 9,000 rows (c) over the limit (d) 9,000 rows / 9,000 statements</summary><div class="ans"><p><strong>(b).</strong> 1 statement (≤150), 9,000 rows (≤10,000) — fine.</p></div></details>
+        <details><summary><span class="q">MCQ 11</span>Async transactions get: (a) no limits (b) the same limits (c) higher limits on some resources (d) lower limits</summary><div class="ans"><p><strong>(c).</strong> Higher SOQL (200), heap (12 MB), CPU (60 s).</p></div></details>
+        <details><summary><span class="q">MCQ 12</span>Batch Apex <code>start()</code> should return a: (a) List (b) Set (c) Database.QueryLocator (d) Map</summary><div class="ans"><p><strong>(c).</strong> A QueryLocator streams up to 50M rows without heap issues.</p></div></details>
+        <details><summary><span class="q">MCQ 13</span>Each Batch <code>execute()</code> chunk has: (a) shared limits with the job (b) its own fresh limits (c) no limits (d) half limits</summary><div class="ans"><p><strong>(b).</strong> Each chunk is a separate transaction with fresh limits.</p></div></details>
+        <details><summary><span class="q">MCQ 14</span>Limits within a transaction are: (a) only your code's (b) cumulative across all automation that fires (c) per class (d) per method</summary><div class="ans"><p><strong>(b).</strong> Your code + triggers + flows + packages share one budget.</p></div></details>
+        <details><summary><span class="q">MCQ 15</span>Callout limit per transaction: (a) 10 (b) 50 (c) 100 (d) 200</summary><div class="ans"><p><strong>(c).</strong> 100 callouts; 120 s cumulative timeout.</p></div></details>
+        <details><summary><span class="q">MCQ 16</span>@future calls per transaction: (a) 10 (b) 50 (c) 100 (d) 200</summary><div class="ans"><p><strong>(b).</strong> 50.</p></div></details>
+        <details><summary><span class="q">MCQ 17</span>To inspect current SOQL usage in code, call: (a) System.queries() (b) Limits.getQueries() (c) Database.count() (d) Trigger.size()</summary><div class="ans"><p><strong>(b).</strong> <code>Limits.getQueries()</code> / <code>getLimitQueries()</code>.</p></div></details>
+        <details><summary><span class="q">MCQ 18</span>The best log instrument for limit attribution is: (a) USER_DEBUG (b) LIMIT_USAGE_FOR_NS (c) CODE_UNIT_STARTED (d) VARIABLE_SCOPE</summary><div class="ans"><p><strong>(b).</strong> Shows usage per namespace.</p></div></details>
+        <details><summary><span class="q">MCQ 19</span>Per-24-hour limits include: (a) heap (b) SOQL rows (c) async executions &amp; API calls (d) DML statements</summary><div class="ans"><p><strong>(c).</strong> Org-wide daily quotas, distinct from per-transaction limits.</p></div></details>
+        <details><summary><span class="q">MCQ 20</span>When a limit is hit, the transaction: (a) commits partially (b) rolls back entirely (c) pauses (d) retries automatically</summary><div class="ans"><p><strong>(b).</strong> Fail-closed: full rollback, no partial commit.</p></div></details>
+      </div>
+
+      <h3>Part B — 10 Coding Questions</h3>
+      <div class="faq">
+        <details><summary><span class="q">CODE 01</span>Convert a per-account contact query in a loop into one bulk query.</summary><div class="ans"><p>Query <code>[SELECT Id, AccountId FROM Contact WHERE AccountId IN :Trigger.newMap.keySet()]</code> once, then group into <code>Map&lt;Id, List&lt;Contact&gt;&gt;</code>.</p></div></details>
+        <details><summary><span class="q">CODE 02</span>Update a list of 5,000 records within limits.</summary><div class="ans"><p>Mutate each in a loop, then a single <code>update theList;</code> — 1 DML statement, 5,000 rows (both under caps).</p></div></details>
+        <details><summary><span class="q">CODE 03</span>Count children per parent without loading all rows.</summary><div class="ans"><p>Aggregate SOQL: <code>SELECT AccountId, COUNT(Id) FROM Contact WHERE AccountId IN :ids GROUP BY AccountId</code>, read into a Map.</p></div></details>
+        <details><summary><span class="q">CODE 04</span>Process 10 million records nightly.</summary><div class="ans"><p>Batch Apex with a QueryLocator in <code>start()</code>; bulk logic per <code>execute()</code> chunk; each chunk gets fresh limits.</p></div></details>
+        <details><summary><span class="q">CODE 05</span>Defer heavy work from a limit-tight context.</summary><div class="ans"><p>Implement <code>Queueable</code> and <code>System.enqueueJob(new Job(ids))</code> so it runs as a new transaction with fresh, higher limits.</p></div></details>
+        <details><summary><span class="q">CODE 06</span>Prevent a trigger from recursing and re-consuming limits.</summary><div class="ans"><p>Add a <code>static Boolean hasRun</code> guard checked/set at the handler's start.</p></div></details>
+        <details><summary><span class="q">CODE 07</span>Check headroom before a heavy operation.</summary><div class="ans"><p><code>if (Limits.getQueries() &gt;= Limits.getLimitQueries() - 5) { /* defer to async */ }</code></p></div></details>
+        <details><summary><span class="q">CODE 08</span>Make multiple callouts without looping callouts.</summary><div class="ans"><p>Batch the requests (e.g., a composite/bulk endpoint) or distribute across async jobs; respect the 100-callout/120 s caps.</p></div></details>
+        <details><summary><span class="q">CODE 09</span>Avoid re-querying the same reference data repeatedly.</summary><div class="ans"><p>Query once and cache in a variable or a <code>static</code> map reused across the transaction.</p></div></details>
+        <details><summary><span class="q">CODE 10</span>Keep heap low when processing large data in Batch.</summary><div class="ans"><p>Return a QueryLocator (not a List) from <code>start()</code>, query lean fields, and keep per-chunk collections small.</p></div></details>
+      </div>
+
+      <h3>Part C — 10 Scenario Questions</h3>
+      <div class="faq">
+        <details><summary><span class="q">SCEN 01</span>Code passes tests but fails on a 200-record import. Cause &amp; fix?</summary><div class="ans"><p>SOQL/DML in a loop; bulkify and add a 200-record test.</p></div></details>
+        <details><summary><span class="q">SCEN 02</span>You must process 30M records nightly. Design?</summary><div class="ans"><p>Batch Apex with a QueryLocator; idempotent chunks; scheduled.</p></div></details>
+        <details><summary><span class="q">SCEN 03</span>Integration silently drops syncs during a mass update. Why?</summary><div class="ans"><p>Per-24-hour async execution quota exhausted; aggregate into chunked async jobs and stage them.</p></div></details>
+        <details><summary><span class="q">SCEN 04</span>Large order saves intermittently throw CPU errors. Cause?</summary><div class="ans"><p>Cumulative CPU across stacked triggers/flows/packages on big records; consolidate logic and offload heavy compute async.</p></div></details>
+        <details><summary><span class="q">SCEN 05</span>A managed package and your code together blow a limit. First step?</summary><div class="ans"><p>Read <code>LIMIT_USAGE_FOR_NS</code> to attribute consumption per namespace, then reduce your footprint and minimize package triggering on bulk paths.</p></div></details>
+        <details><summary><span class="q">SCEN 06</span>You need a rollup across millions of children efficiently. Options?</summary><div class="ans"><p>Declarative Roll-Up Summary where possible; otherwise incremental maintenance in the child trigger, or async Batch aggregation.</p></div></details>
+        <details><summary><span class="q">SCEN 07</span>A nightly job must call an external API for each of 100k records. Design?</summary><div class="ans"><p>Batchable that implements Database.AllowsCallouts, chunked, respecting the 100-callout/transaction cap and daily quotas; make it idempotent.</p></div></details>
+        <details><summary><span class="q">SCEN 08</span>Heap errors when building a big in-memory structure. Fix?</summary><div class="ans"><p>Query fewer fields/rows, process in chunks, go async for the 12 MB ceiling, or stream via Batch.</p></div></details>
+        <details><summary><span class="q">SCEN 09</span>A trigger fires twice and doubles processing. Fix?</summary><div class="ans"><p>Add a static recursion guard so the logic runs once per transaction.</p></div></details>
+        <details><summary><span class="q">SCEN 10</span>Real-time saves and a bulk load contend and fail. Architecture?</summary><div class="ans"><p>Separate the paths; buffer bulk via async (Batch/Platform Events) so real-time saves aren't starved.</p></div></details>
+      </div>
+
+      <h3>Part D — 5 Debugging Questions</h3>
+      <div class="faq">
+        <details><summary><span class="q">DEBUG 01</span><code>Too many SOQL queries: 101</code>. Diagnose &amp; fix.</summary><div class="ans"><p>SOQL in a loop or stacked automation. Bulkify; check other triggers/flows on the object; confirm via LIMIT_USAGE_FOR_NS.</p></div></details>
+        <details><summary><span class="q">DEBUG 02</span><code>Apex CPU time limit exceeded</code>, intermittently on large records. Approach.</summary><div class="ans"><p>Profile cumulative CPU across all automation; consolidate handlers; move heavy compute async (60 s budget).</p></div></details>
+        <details><summary><span class="q">DEBUG 03</span><code>Too many DML rows: 10001</code>. What now?</summary><div class="ans"><p>Chunk the DML or move to Batch Apex so each transaction stays under 10,000 rows.</p></div></details>
+        <details><summary><span class="q">DEBUG 04</span>A <code>try/catch</code> around your DML doesn't stop a limit exception. Why?</summary><div class="ans"><p>Governor limit exceptions are uncatchable by design; the transaction rolls back. Fix the code or guard with the Limits class.</p></div></details>
+        <details><summary><span class="q">DEBUG 05</span>You suspect a managed package is burning your limits. How to confirm?</summary><div class="ans"><p>Inspect the <code>LIMIT_USAGE_FOR_NS</code> blocks in the debug log — each namespace's consumption is reported separately.</p></div></details>
+      </div>
+
+      <h3>Part E — 5 Architecture Questions</h3>
+      <div class="faq">
+        <details><summary><span class="q">ARCH 01</span>How do governor limits drive your platform architecture?</summary><div class="ans"><p>Budget limits per-transaction in design, enforce a trigger framework and bulkification standard, push volume async, separate real-time from bulk, design idempotent async, and monitor consumption — while also respecting per-24-hour quotas.</p></div></details>
+        <details><summary><span class="q">ARCH 02</span>Design a limit-safe high-volume inbound integration.</summary><div class="ans"><p>Bulk-safe inbound path, chunked async processing (one job per N records), idempotent jobs, throttling within daily quotas, and monitoring/alerting on async and API consumption.</p></div></details>
+        <details><summary><span class="q">ARCH 03</span>Justify when to move work async.</summary><div class="ans"><p>When volume exceeds one transaction's row/CPU budget, when work isn't user-blocking, or when you need fresh/higher limits per chunk — use Batch/Queueable/Platform Events accordingly.</p></div></details>
+        <details><summary><span class="q">ARCH 04</span>Explain limits as a security control.</summary><div class="ans"><p>They cap per-transaction resource use (availability/DoS protection), are uncatchable (no circumvention), and roll back fully (integrity). Designing within them is a resilience and security practice.</p></div></details>
+        <details><summary><span class="q">ARCH 05</span>How do you govern cumulative limit cost on a hot object?</summary><div class="ans"><p>One-trigger-per-object with a handler framework, recursion control, change governance over who adds automation, CPU profiling, and isolating/minimizing managed-package automation on bulk paths.</p></div></details>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 18 ===== -->
+    <section class="phase" id="p18">
+      <div class="phase-head"><span class="phase-num">P18</span>
+        <div><h2>Progressive Hands-On Exercises</h2><div class="sub">Do these in a Developer/Scratch org. Each makes a limit tangible.</div></div>
+      </div>
+
+      <h4>Level 1 — See the meter</h4>
+      <ol>
+        <li>In Execute Anonymous, run a single query then <code class="inline">System.debug(Limits.getQueries()+'/'+Limits.getLimitQueries());</code> and read 1/100.</li>
+        <li>Add a few more queries and a DML; print the DML and CPU counters too. Watch the budget tick up.</li>
+      </ol>
+
+      <h4>Level 2 — Break a limit on purpose</h4>
+      <ol>
+        <li>Write a loop of 200 iterations with a SOQL query inside and run it. Observe <code class="inline">Too many SOQL queries: 101</code>.</li>
+        <li>Wrap it in <code class="inline">try/catch</code> and confirm you still can't recover — the exception is uncatchable and rolls back.</li>
+      </ol>
+
+      <h4>Level 3 — Fix it with bulkification</h4>
+      <ol>
+        <li>Rewrite the loop to a single query using <code class="inline">IN :ids</code> and a Map. Re-run and confirm 1 query regardless of volume.</li>
+        <li>Do the same for DML: change 200 single updates into one bulk <code class="inline">update list;</code> and verify 1 statement.</li>
+      </ol>
+
+      <h4>Level 4 — Cross into async</h4>
+      <ol>
+        <li>Write a Batch Apex class with a QueryLocator over a large object; run it and open the async job's debug logs to see each chunk's <em>separate</em> limit usage.</li>
+        <li>Build a Queueable that enqueues a follow-up job; observe controlled chaining and the higher async limits in the logs.</li>
+      </ol>
+
+      <h4>Level 5 — Read the attribution log</h4>
+      <ol>
+        <li>Enable a debug log, run a transaction with multiple automations, and locate the <code class="inline">LIMIT_USAGE_FOR_NS</code> block. Identify exactly which namespace consumed what.</li>
+        <li>Add a recursion guard to a trigger and confirm in the log that the handler's query count halves.</li>
+      </ol>
+
+      <div class="call arch">
+        <div class="ct">✓ Goal of the ladder</div>
+        <p>By Level 5 you've felt a limit break, fixed it with bulkification, escaped it with async, and learned to attribute consumption from logs — the complete practical loop of living within governor limits.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 19 ===== -->
+    <section class="phase" id="p19">
+      <div class="phase-head"><span class="phase-num">P19</span>
+        <div><h2>Revision Notes / Cheat Sheet</h2><div class="sub">The whole lesson, compressed for the night before an interview.</div></div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <h4>The big six (sync, per-txn)</h4>
+          <p>SOQL <strong>100</strong> · DML <strong>150</strong> · SOQL rows <strong>50,000</strong> · DML rows <strong>10,000</strong> · CPU <strong>10,000 ms</strong> · heap <strong>6 MB</strong>. Async ≈ doubles SOQL/heap/CPU.</p>
+        </div>
+        <div class="card">
+          <h4>Why they exist</h4>
+          <p>Multi-tenancy. Shared CPU/memory/DB → noisy-neighbor risk → per-transaction caps. Each limit guards a specific shared resource.</p>
+        </div>
+        <div class="card">
+          <h4>Transaction = reset point</h4>
+          <p>One execution context (save+triggers, anon Apex, API call, async job). Limits reset each transaction. Batch <code>execute()</code> chunk = its own fresh limits.</p>
+        </div>
+        <div class="card">
+          <h4>Cumulative budget</h4>
+          <p>Your code + triggers + flows + packages all share one transaction's meter. You can hit a limit because of what <em>else</em> fires.</p>
+        </div>
+        <div class="card">
+          <h4>The four fixes</h4>
+          <p>Don't loop SOQL/DML → bulkify with Maps → batch your DML → split across transactions via async (Batch/Queueable/Future).</p>
+        </div>
+        <div class="card">
+          <h4>Uncatchable</h4>
+          <p>Governor limit exceptions can't be caught; they roll back the transaction (fail-closed). Use the <code>Limits</code> class to defer <em>before</em> the wall.</p>
+        </div>
+        <div class="card">
+          <h4>Two categories</h4>
+          <p>Per-transaction (big six) vs. per-24-hour org quotas (async executions, API, concurrent batch). Budget both.</p>
+        </div>
+        <div class="card">
+          <h4>Debugging</h4>
+          <p>Exception → which limit. <code>LIMIT_USAGE_FOR_NS</code> → which namespace/how much. <code>Limits</code> class → checkpoints. CPU = sneaky, cumulative, data-dependent.</p>
+        </div>
+      </div>
+
+      <div class="call why">
+        <div class="ct">◆ One-line memory hook</div>
+        <p><strong>"The meter resets each transaction; everything in it shares the meter; crossing a line rolls it all back."</strong> Plus the big six. From those, re-derive everything.</p>
+      </div>
+
+      <div class="chips">
+        <span class="chip"><b>100</b> SOQL</span>
+        <span class="chip"><b>150</b> DML</span>
+        <span class="chip"><b>50k</b> rows read</span>
+        <span class="chip"><b>10k</b> rows written</span>
+        <span class="chip"><b>10s</b> CPU</span>
+        <span class="chip"><b>6MB</b> heap</span>
+        <span class="chip"><b>Bulkify</b> first</span>
+        <span class="chip"><b>Async</b> = fresh limits</span>
+        <span class="chip"><b>Uncatchable</b> + rollback</span>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 20 ===== -->
+    <section class="phase" id="p20">
+      <div class="phase-head"><span class="phase-num">P20</span>
+        <div><h2>Connections to Other Topics</h2><div class="sub">How this lesson wires into the rest of the Architect Track.</div></div>
+      </div>
+      <div class="tbl"><table>
+        <thead><tr><th>Topic</th><th>The connection</th></tr></thead>
+        <tbody>
+          <tr><td><strong>← Lesson 02: Multi-tenant Architecture</strong></td><td>This lesson is its direct consequence. Shared infrastructure is <em>why</em> limits must exist; governor limits are multi-tenancy's enforcement arm.</td></tr>
+          <tr><td><strong>← Lesson 01: What is Apex</strong></td><td>"Apex runs under supervision" — this lesson <em>is</em> the supervision, named and numbered.</td></tr>
+          <tr><td><strong>→ Lesson 04: Apex Compilation</strong></td><td>The compiled bytecode is what the runtime instruments to count limits; understanding compilation clarifies where/when the meter is read.</td></tr>
+          <tr><td><strong>→ Lesson 05: Execution Context</strong></td><td>The "transaction" defined here is the execution context explored in depth there — statics, the limit lifecycle, and async boundaries.</td></tr>
+          <tr><td><strong>Asynchronous Apex (Batch/Queueable/Future)</strong></td><td>The sanctioned escape valve: more work than one budget allows → split across fresh-limit transactions.</td></tr>
+          <tr><td><strong>Trigger frameworks &amp; bulkification</strong></td><td>The coding discipline that exists specifically to keep cumulative limits under control.</td></tr>
+          <tr><td><strong>SOQL/SOSL &amp; the Query Optimizer</strong></td><td>Selective queries keep you under the row limit and reduce CPU; limits and selectivity reinforce each other.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ===== CAPSTONE ===== -->
+    <section class="phase" id="capstone">
+      <div class="phase-head"><span class="phase-num">★</span>
+        <div><h2>End-of-Topic Capstone</h2><div class="sub">Lock it in before advancing.</div></div>
+      </div>
+
+      <h4>1 · One-paragraph summary</h4>
+      <p>Governor limits are the per-transaction resource caps Salesforce enforces — on SOQL queries, rows, DML, CPU time, heap, callouts, and more — to stop any one tenant from monopolizing the shared multi-tenant infrastructure. The Apex runtime counts consumption live, cumulatively across every piece of code and automation in the transaction (yours, triggers, flows, and managed packages alike), and the instant any cap is crossed it throws an uncatchable <code class="inline">System.LimitException</code> and rolls the whole transaction back. The limits reset at the start of each transaction, which makes asynchronous Apex — Batch, Queueable, Future — the sanctioned way to do more work than one budget allows, since each async transaction (and each Batch chunk) receives its own fresh, often higher, limits. Writing good Apex is, in large part, the practice of staying within these limits by bulkifying, querying and DML-ing in sets, deferring heavy work async, and budgeting both per-transaction and per-24-hour quotas from the start.</p>
+
+      <h4>2 · The five things you must never forget</h4>
+      <ol>
+        <li>The big six (sync): 100 SOQL, 150 DML, 50,000 rows read, 10,000 rows written, 10,000 ms CPU, 6 MB heap.</li>
+        <li>Limits are per-transaction and reset each time; everything in the transaction shares one cumulative budget.</li>
+        <li>Crossing a limit throws an uncatchable exception and rolls the whole transaction back (fail-closed).</li>
+        <li>Async gives fresh, higher limits — splitting work across transactions is the escape valve.</li>
+        <li>The four fixes: don't loop SOQL/DML → bulkify with Maps → batch DML → go async.</li>
+      </ol>
+
+      <h4>3 · Self-test (no peeking)</h4>
+      <p>Can you (a) state the big six and the sync/async differences, (b) explain why limits exist in terms of multi-tenancy, (c) define a transaction and when limits reset, (d) explain why limit exceptions can't be caught, and (e) name the four fixes and when to use Batch vs. Queueable? If yes, you're ready.</p>
+
+      <h4>4 · Mental model to carry forward</h4>
+      <p><strong>"A utility meter that resets every task, shared by everyone working on that task; overspend and the whole task is undone."</strong> Re-derive any rule from this picture.</p>
+
+      <h4>5 · How this changes how you code</h4>
+      <p>You now bulkify reflexively, never loop SOQL/DML, reach for aggregate queries, push volume and heavy compute async, guard with the <code class="inline">Limits</code> class, and test at 200+ records — not as ceremony, but because you understand the shared resources each habit protects.</p>
+
+      <h4>6 · Architect-level takeaway</h4>
+      <p>Treat limits as first-class design constraints, not edge cases. Budget per-transaction and per-24-hour quotas during design, standardize bulkification and trigger frameworks, separate real-time from bulk, make async idempotent, and monitor consumption in production.</p>
+
+      <h4>7 · Common interview trap to avoid</h4>
+      <p>Don't confuse DML <em>statements</em> (150) with DML <em>rows</em> (10,000), and don't claim limit exceptions are catchable. Stating both crisply signals real understanding.</p>
+
+      <h4>8 · One-sentence essence</h4>
+      <p><em>Governor limits are multi-tenancy made enforceable — a per-transaction budget, shared by all code in the transaction, that rolls everything back the instant it's exceeded.</em></p>
+
+      <h4>9 · Related topics to learn next</h4>
+      <ol>
+        <li><strong>Apex Compilation</strong> — how code becomes the instrumented bytecode the runtime governs.</li>
+        <li><strong>Apex Execution Context</strong> — transactions, statics, and the limit lifecycle in depth.</li>
+        <li><strong>Asynchronous Apex</strong> — Batch, Queueable, Future, and Scheduled as the escape valve.</li>
+        <li><strong>Trigger frameworks &amp; bulkification patterns</strong> — the discipline that keeps cumulative limits in check.</li>
+      </ol>
+
+      <hr class="soft">
+      <p style="text-align:center;">When you're ready to continue, just say the words:</p>
+      <p style="text-align:center;"><span class="next-pill">type &nbsp;<b>"Next Topic"</b>&nbsp; → Apex Compilation</span></p>
+    </section>
+
+  </main>
+</div>
+</div>
+
+<button class="totop" id="totop" aria-label="Back to top">↑</button>
+
+<footer class="footer">
+  <div class="wrap">
+    <span>APEX · ARCHITECT TRACK — Lesson 03: Governor Limits</span>
+    <span>20 phases complete · say "Next Topic" to advance</span>
+  </div>
+</footer>
+
+<script>
+  var bar = document.getElementById('progress');
+  var toTop = document.getElementById('totop');
+  function onScroll(){
+    var h = document.documentElement;
+    var scrolled = h.scrollTop / (h.scrollHeight - h.clientHeight);
+    bar.style.width = (scrolled*100) + '%';
+    if (h.scrollTop > 600) toTop.classList.add('show'); else toTop.classList.remove('show');
+  }
+  document.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+  toTop.addEventListener('click', function(){ window.scrollTo({top:0,behavior:'smooth'}); });
+
+  var links = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+  var map = {};
+  links.forEach(function(l){ var id = l.getAttribute('href').slice(1); map[id]=l; });
+  var sections = Array.prototype.slice.call(document.querySelectorAll('.phase'));
+  if ('IntersectionObserver' in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if (e.isIntersecting){
+          links.forEach(function(l){ l.classList.remove('active'); });
+          var active = map[e.target.id];
+          if (active) active.classList.add('active');
+        }
+      });
+    }, {rootMargin:'-20% 0px -70% 0px', threshold:0});
+    sections.forEach(function(s){ io.observe(s); });
+  }
+</script>
+</body>
+</html>

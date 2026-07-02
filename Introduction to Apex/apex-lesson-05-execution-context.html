@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apex · Architect Track — Lesson 05: Apex Execution Context</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0E1A2B;
+    --ink-soft:#24364a;
+    --muted:#5B6B7C;
+    --muted-2:#8696a6;
+    --paper:#F4F6F9;
+    --surface:#FFFFFF;
+    --line:#DCE3EC;
+    --line-soft:#E9EEF4;
+    --accent:#1E5BFF;        /* electric runtime blue */
+    --accent-deep:#1442C9;
+    --accent-wash:#E9F0FF;
+    --amber:#E8821A;         /* governor / limits */
+    --amber-wash:#FDF1E2;
+    --green:#1F9D6B;         /* best practice */
+    --green-wash:#E7F6EF;
+    --red:#D7443E;           /* traps / errors */
+    --red-wash:#FBEBEA;
+    --code-bg:#0D1B2A;
+    --code-bar:#16263a;
+    --code-text:#D6E2F2;
+    --radius:14px;
+    --radius-sm:9px;
+    --maxw:1180px;
+    --shadow:0 1px 2px rgba(14,26,43,.04), 0 8px 28px rgba(14,26,43,.06);
+  }
+
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    font-size:16.5px;
+    line-height:1.68;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+  }
+
+  #progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--accent),var(--amber));z-index:200;transition:width .08s linear;}
+
+  a{color:var(--accent-deep);text-decoration:none;}
+  a:hover{text-decoration:underline;}
+
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 22px;}
+
+  /* HERO */
+  .hero{
+    position:relative;overflow:hidden;
+    background:
+      radial-gradient(900px 400px at 88% -10%, rgba(30,91,255,.16), transparent 60%),
+      radial-gradient(700px 360px at 6% 110%, rgba(232,130,26,.12), transparent 60%),
+      linear-gradient(160deg,#0B1626 0%, #0E1A2B 55%, #112236 100%);
+    color:#EAF1FB;
+    border-bottom:1px solid #0a1422;
+  }
+  .hero .wrap{padding-top:30px;padding-bottom:46px;}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;font-family:'JetBrains Mono',monospace;font-size:12.5px;letter-spacing:.04em;color:#9fb4cf;}
+  .brand{display:flex;align-items:center;gap:11px;}
+  .brand .dot{width:11px;height:11px;border-radius:3px;background:var(--accent);box-shadow:0 0 0 4px rgba(30,91,255,.18);}
+  .track{color:#7e95b3;}
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:9px;margin:34px 0 14px;
+    font-family:'JetBrains Mono',monospace;font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;color:#7fd0ff;
+  }
+  .eyebrow .tag{background:rgba(30,91,255,.18);border:1px solid rgba(127,208,255,.35);padding:3px 9px;border-radius:999px;color:#bfe2ff;}
+  h1.title{
+    font-family:'Space Grotesk',sans-serif;font-weight:600;
+    font-size:clamp(2.5rem,6.4vw,4.5rem);line-height:1.02;letter-spacing:-.02em;margin:0;color:#fff;
+  }
+  h1.title .b{color:var(--accent);}
+  .thesis{font-size:clamp(1.05rem,2.3vw,1.32rem);max-width:62ch;margin:20px 0 0;color:#c6d6ea;line-height:1.55;}
+  .thesis b{color:#fff;font-weight:600;}
+  .hero-meta{display:flex;gap:26px;flex-wrap:wrap;margin-top:30px;}
+  .hm{display:flex;flex-direction:column;gap:2px;}
+  .hm .k{font-family:'JetBrains Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#7e95b3;}
+  .hm .v{font-family:'Space Grotesk',sans-serif;font-weight:500;font-size:1.05rem;color:#eaf1fb;}
+  .hero-rule{height:1px;background:linear-gradient(90deg,rgba(127,208,255,.4),transparent);margin:30px 0 0;}
+
+  /* LAYOUT */
+  .layout{display:grid;grid-template-columns:262px minmax(0,1fr);gap:46px;align-items:start;}
+  .main{min-width:0;padding:48px 0 90px;}
+
+  .toc{position:sticky;top:18px;align-self:start;padding:46px 0 40px;}
+  .toc-inner{border:1px solid var(--line);background:var(--surface);border-radius:var(--radius);padding:16px 14px;box-shadow:var(--shadow);max-height:calc(100vh - 44px);overflow:auto;}
+  .toc h4{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-2);margin:6px 8px 12px;}
+  .toc a{display:flex;gap:10px;align-items:baseline;padding:6px 8px;border-radius:7px;color:var(--ink-soft);font-size:13.4px;line-height:1.35;}
+  .toc a .num{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted-2);min-width:26px;}
+  .toc a:hover{background:var(--accent-wash);text-decoration:none;color:var(--accent-deep);}
+  .toc a.active{background:var(--accent-wash);color:var(--accent-deep);font-weight:600;}
+  .toc a.active .num{color:var(--accent);}
+
+  .mobile-toc{display:none;}
+
+  /* SECTIONS */
+  .phase{scroll-margin-top:20px;padding:14px 0 8px;border-top:1px solid var(--line);margin-top:40px;}
+  .phase:first-of-type{border-top:0;margin-top:0;}
+  .phase-head{display:flex;gap:18px;align-items:flex-start;margin-bottom:6px;}
+  .phase-num{
+    font-family:'JetBrains Mono',monospace;font-weight:700;font-size:13px;letter-spacing:.04em;
+    color:var(--accent);background:var(--accent-wash);border:1px solid #cfe0ff;
+    padding:7px 10px;border-radius:8px;white-space:nowrap;margin-top:6px;
+  }
+  .phase h2{
+    font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:clamp(1.5rem,3.4vw,2.15rem);
+    line-height:1.12;letter-spacing:-.01em;margin:0;color:var(--ink);
+  }
+  .phase .sub{color:var(--muted);font-size:14.5px;margin-top:5px;}
+
+  .main h3{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:1.28rem;letter-spacing:-.01em;color:var(--ink);margin:30px 0 10px;}
+  .main h4{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:1.06rem;color:var(--ink-soft);margin:22px 0 8px;}
+  .main p{margin:13px 0;color:var(--ink-soft);}
+  .main ul,.main ol{margin:12px 0;padding-left:22px;color:var(--ink-soft);}
+  .main li{margin:7px 0;}
+  .main li::marker{color:var(--accent);}
+  strong{color:var(--ink);font-weight:600;}
+  .lead{font-size:1.06rem;color:var(--ink-soft);}
+
+  pre{margin:18px 0;background:var(--code-bg);border-radius:var(--radius-sm);overflow:auto;border:1px solid #0a1422;}
+  pre .bar{display:flex;align-items:center;gap:7px;padding:9px 14px;background:var(--code-bar);border-bottom:1px solid #0a1422;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#7f97b6;letter-spacing:.04em;}
+  pre .bar .d{width:10px;height:10px;border-radius:50%;background:#33485f;}
+  pre .bar .d.r{background:#e06c63;}pre .bar .d.y{background:#e0b34f;}pre .bar .d.g{background:#5fb37e;}
+  pre .bar .fn{margin-left:6px;}
+  pre code{display:block;padding:15px 16px;font-family:'JetBrains Mono',monospace;font-size:13.3px;line-height:1.62;color:var(--code-text);white-space:pre;}
+  pre.ascii code{color:#bcd2ea;font-size:12.8px;line-height:1.5;}
+  .kw{color:#7fb3ff;}
+  .ty{color:#6fd6c4;}
+  .st{color:#e6c08a;}
+  .cm{color:#5f7790;font-style:italic;}
+  .nm{color:#e58fb0;}
+  .fn2{color:#c9a8ff;}
+
+  code.inline{font-family:'JetBrains Mono',monospace;font-size:.86em;background:#eef2f8;border:1px solid var(--line-soft);border-radius:5px;padding:.08em .42em;color:#1a2c42;}
+
+  .call{border:1px solid var(--line);border-left-width:4px;border-radius:var(--radius-sm);padding:14px 17px;margin:18px 0;background:var(--surface);box-shadow:var(--shadow);}
+  .call .ct{display:flex;align-items:center;gap:9px;font-family:'JetBrains Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;margin-bottom:6px;}
+  .call p:first-of-type{margin-top:0;}
+  .call p:last-child{margin-bottom:0;}
+  .call.why{border-left-color:var(--accent);background:linear-gradient(180deg,var(--accent-wash),#fff 70%);} .call.why .ct{color:var(--accent-deep);}
+  .call.gov{border-left-color:var(--amber);background:linear-gradient(180deg,var(--amber-wash),#fff 70%);} .call.gov .ct{color:#b8650f;}
+  .call.arch{border-left-color:var(--green);background:linear-gradient(180deg,var(--green-wash),#fff 70%);} .call.arch .ct{color:#157a51;}
+  .call.trap{border-left-color:var(--red);background:linear-gradient(180deg,var(--red-wash),#fff 70%);} .call.trap .ct{color:#b62f29;}
+  .call.note{border-left-color:var(--muted-2);} .call.note .ct{color:var(--muted);}
+
+  .tbl{overflow:auto;margin:18px 0;border:1px solid var(--line);border-radius:var(--radius-sm);box-shadow:var(--shadow);}
+  table{border-collapse:collapse;width:100%;font-size:14px;background:var(--surface);}
+  th,td{text-align:left;padding:10px 13px;border-bottom:1px solid var(--line-soft);vertical-align:top;}
+  th{background:#f0f4f9;font-family:'Space Grotesk',sans-serif;font-weight:600;color:var(--ink);font-size:13px;letter-spacing:.01em;}
+  tbody tr:last-child td{border-bottom:0;}
+  tbody tr:hover{background:#f7faff;}
+  td code{font-family:'JetBrains Mono',monospace;font-size:12.5px;}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;}
+  .chip{font-family:'JetBrains Mono',monospace;font-size:12px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 11px;color:var(--ink-soft);}
+  .chip b{color:var(--accent-deep);}
+
+  details{border:1px solid var(--line);border-radius:var(--radius-sm);margin:11px 0;background:var(--surface);overflow:hidden;}
+  details[open]{box-shadow:var(--shadow);}
+  summary{cursor:pointer;padding:12px 15px;font-weight:600;color:var(--ink);list-style:none;display:flex;gap:11px;align-items:flex-start;}
+  summary::-webkit-details-marker{display:none;}
+  summary .q{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent);background:var(--accent-wash);border-radius:6px;padding:2px 8px;white-space:nowrap;margin-top:1px;}
+  summary:hover{background:#f7faff;}
+  .ans{padding:2px 16px 15px 16px;border-top:1px solid var(--line-soft);color:var(--ink-soft);font-size:14.6px;}
+  .ans p:first-child{margin-top:11px;}
+
+  .faq details summary{font-weight:500;font-size:14.7px;}
+
+  .mlist{counter-reset:m;list-style:none;padding:0;margin:14px 0;}
+  .mlist li{counter-increment:m;position:relative;padding:9px 12px 9px 46px;border:1px solid var(--line-soft);border-radius:8px;margin:8px 0;background:var(--surface);font-size:14.4px;}
+  .mlist li::before{content:counter(m);position:absolute;left:10px;top:9px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:#fff;background:var(--accent);width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;}
+  .mlist.amber li::before{background:var(--amber);}
+  .mlist.red li::before{background:var(--red);}
+  .mlist .fix{color:var(--green);font-weight:600;}
+
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:14px 0;font-size:14.5px;}
+  .kv dt{font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--accent-deep);font-weight:500;}
+  .kv dd{margin:0;color:var(--ink-soft);}
+
+  hr.soft{border:0;border-top:1px solid var(--line);margin:34px 0;}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0;}
+  .card{border:1px solid var(--line);border-radius:var(--radius-sm);padding:16px 18px;background:var(--surface);box-shadow:var(--shadow);}
+  .card h4{margin-top:0;}
+  .next-pill{display:inline-flex;align-items:center;gap:9px;background:var(--ink);color:#fff;border-radius:999px;padding:10px 18px;font-family:'JetBrains Mono',monospace;font-size:13px;letter-spacing:.03em;margin-top:6px;}
+  .next-pill b{color:#7fd0ff;}
+
+  .footer{border-top:1px solid var(--line);background:#0E1A2B;color:#9fb4cf;}
+  .footer .wrap{padding:26px 22px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;font-family:'JetBrains Mono',monospace;font-size:12px;}
+
+  .totop{position:fixed;right:18px;bottom:18px;z-index:150;background:var(--ink);color:#fff;border:none;width:44px;height:44px;border-radius:12px;cursor:pointer;font-size:18px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .2s;}
+  .totop.show{opacity:1;pointer-events:auto;}
+
+  @media (max-width:1024px){
+    .layout{grid-template-columns:1fr;gap:0;}
+    .toc{display:none;}
+    .mobile-toc{display:block;margin:22px 0 0;}
+    .mobile-toc details{border-radius:var(--radius-sm);}
+    .mobile-toc summary{font-family:'JetBrains Mono',monospace;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-deep);}
+    .mobile-toc .toc-links{padding:4px 8px 12px;display:grid;grid-template-columns:1fr 1fr;gap:2px;}
+    .mobile-toc .toc-links a{display:flex;gap:8px;padding:7px 8px;border-radius:7px;font-size:13px;color:var(--ink-soft);}
+    .mobile-toc .toc-links a .num{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--muted-2);}
+    .main{padding:30px 0 70px;}
+    .grid2,.mobile-toc .toc-links{grid-template-columns:1fr;}
+  }
+  @media (max-width:560px){
+    body{font-size:16px;}
+    .phase-head{gap:12px;}
+    .hero-meta{gap:18px;}
+    .mobile-toc .toc-links{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div id="progress"></div>
+
+<!-- ============ HERO ============ -->
+<header class="hero">
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand"><span class="dot"></span><span>APEX&nbsp;&middot;&nbsp;ARCHITECT TRACK</span></div>
+      <div class="track">LESSON 05 / 05 &nbsp;·&nbsp; 20 PHASES &nbsp;·&nbsp; beginner → architect</div>
+    </div>
+
+    <div class="eyebrow"><span class="tag">Topic 05</span> The boundary that ties the whole track together</div>
+    <h1 class="title">Apex Execution <span class="b">Context</span></h1>
+    <p class="thesis">Every piece of Apex runs inside a <b>single, bounded lifetime</b> — one entry point, one shared budget of governor limits, one atomic transaction that either fully commits or fully rolls back. Understand the execution context and the other four lessons snap into place: it's where limits are counted, where static state lives, and where the order of execution plays out.</p>
+
+    <div class="hero-meta">
+      <div class="hm"><span class="k">What it is</span><span class="v">The transaction boundary</span></div>
+      <div class="hm"><span class="k">It scopes</span><span class="v">Governor limits + state</span></div>
+      <div class="hm"><span class="k">Static vars</span><span class="v">Live for the context, then reset</span></div>
+      <div class="hm"><span class="k">Async</span><span class="v">A new context, fresh limits</span></div>
+    </div>
+    <div class="hero-rule"></div>
+  </div>
+</header>
+
+<div class="wrap">
+<div class="layout">
+
+  <!-- ============ SIDEBAR TOC ============ -->
+  <nav class="toc" aria-label="Lesson contents">
+    <div class="toc-inner">
+      <h4>// 20 phases</h4>
+      <a href="#orient"><span class="num">00</span>Big-picture orientation</a>
+      <a href="#p1"><span class="num">01</span>Beginner explanation</a>
+      <a href="#p2"><span class="num">02</span>Why it exists</a>
+      <a href="#p3"><span class="num">03</span>Internal working</a>
+      <a href="#p4"><span class="num">04</span>Order of execution + state</a>
+      <a href="#p5"><span class="num">05</span>Enterprise examples</a>
+      <a href="#p6"><span class="num">06</span>Coding examples</a>
+      <a href="#p7"><span class="num">07</span>Visual learning</a>
+      <a href="#p8"><span class="num">08</span>Common mistakes ×60</a>
+      <a href="#p9"><span class="num">09</span>Debugging</a>
+      <a href="#p10"><span class="num">10</span>Performance</a>
+      <a href="#p11"><span class="num">11</span>Security angle</a>
+      <a href="#p12"><span class="num">12</span>Interview prep</a>
+      <a href="#p13"><span class="num">13</span>Project scenarios</a>
+      <a href="#p14"><span class="num">14</span>Best practices</a>
+      <a href="#p15"><span class="num">15</span>Hidden details</a>
+      <a href="#p16"><span class="num">16</span>50 FAQs</a>
+      <a href="#p17"><span class="num">17</span>Knowledge check</a>
+      <a href="#p18"><span class="num">18</span>Hands-on exercises</a>
+      <a href="#p19"><span class="num">19</span>Revision notes</a>
+      <a href="#p20"><span class="num">20</span>Connections</a>
+      <a href="#capstone"><span class="num">★</span>Track capstone</a>
+    </div>
+  </nav>
+
+  <!-- ============ MAIN ============ -->
+  <main class="main">
+
+    <div class="mobile-toc">
+      <details>
+        <summary>// Jump to a phase</summary>
+        <div class="toc-links">
+          <a href="#orient"><span class="num">00</span>Orientation</a>
+          <a href="#p1"><span class="num">01</span>Beginner</a>
+          <a href="#p2"><span class="num">02</span>Why</a>
+          <a href="#p3"><span class="num">03</span>Internal</a>
+          <a href="#p4"><span class="num">04</span>Order + state</a>
+          <a href="#p5"><span class="num">05</span>Enterprise</a>
+          <a href="#p6"><span class="num">06</span>Coding</a>
+          <a href="#p7"><span class="num">07</span>Visual</a>
+          <a href="#p8"><span class="num">08</span>Mistakes</a>
+          <a href="#p9"><span class="num">09</span>Debugging</a>
+          <a href="#p10"><span class="num">10</span>Performance</a>
+          <a href="#p11"><span class="num">11</span>Security</a>
+          <a href="#p12"><span class="num">12</span>Interview</a>
+          <a href="#p13"><span class="num">13</span>Scenarios</a>
+          <a href="#p14"><span class="num">14</span>Best practice</a>
+          <a href="#p15"><span class="num">15</span>Hidden</a>
+          <a href="#p16"><span class="num">16</span>FAQs</a>
+          <a href="#p17"><span class="num">17</span>Quiz</a>
+          <a href="#p18"><span class="num">18</span>Exercises</a>
+          <a href="#p19"><span class="num">19</span>Revision</a>
+          <a href="#p20"><span class="num">20</span>Connections</a>
+          <a href="#capstone"><span class="num">★</span>Capstone</a>
+        </div>
+      </details>
+    </div>
+
+    <!-- ===== ORIENTATION ===== -->
+    <section class="phase" id="orient">
+      <div class="phase-head">
+        <span class="phase-num">00</span>
+        <div><h2>2-Minute Orientation: the container everything runs inside</h2>
+        <div class="sub">This is the capstone lesson. The execution context is the frame the previous four lessons hang on — where limits are counted, where state lives, where compiled bytecode runs.</div></div>
+      </div>
+
+      <p class="lead">Picture a single <strong>work session</strong> at a shared workshop. You badge in, you're handed a fixed allowance of materials and machine-time, you do a sequence of tasks, and when you badge out everything is tallied, your bench is wiped clean, and your finished work is either accepted in full or — if you broke a rule — thrown out entirely. The next person's session starts fresh with their own allowance. That badge-in-to-badge-out session is an <strong>execution context</strong>: one bounded lifetime with one budget, one clean slate, and one all-or-nothing outcome.</p>
+
+      <p>In Apex, an execution context begins at an <strong>entry point</strong> — a record save, an API call, a Lightning method, an async job — and runs until all synchronous code triggered by that entry point completes. Within that boundary: the <strong>governor limits</strong> from Lesson 03 are counted (and reset when it ends), <strong>static variables</strong> hold shared state (and vanish when it ends), the <strong>compiled bytecode</strong> from Lesson 04 executes, and the whole thing is one atomic <strong>transaction</strong> that commits or rolls back together.</p>
+
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">execution-context.map</span></div><code>   ENTRY POINT (save · API · LWC method · async job · flow · email)
+        │
+   ┌────▼──────────────── ONE EXECUTION CONTEXT ───────────────────┐
+   │  • governor limits START at zero (Lesson 03)                  │
+   │  • static variables initialize (shared state for this run)    │
+   │  • compiled bytecode executes (Lesson 04)                     │
+   │  • the ORDER OF EXECUTION plays out (triggers, validation,    │
+   │      flows, workflow, commit)                                 │
+   │  • everything is ONE atomic transaction                       │
+   └────┬──────────────────────────────────────────────────────────┘
+        │
+   badge out ──► DML committed (or ALL rolled back on error)
+             ──► static vars discarded · limits reset to zero
+             ──► post-commit async spins up NEW contexts (fresh limits)</code></pre>
+
+      <p>Everything in this lesson orbits one definition: <strong>the execution context is the transaction boundary</strong> — the unit within which limits, state, and atomicity all apply. Master it and you can predict exactly when limits reset, when a static remembers something, when data is actually saved, and why async behaves like a separate world.</p>
+
+      <div class="chips">
+        <span class="chip"><b>Execution context</b> = transaction boundary</span>
+        <span class="chip"><b>Entry point</b> = what starts it</span>
+        <span class="chip"><b>Statics</b> = state within it</span>
+        <span class="chip"><b>Atomic</b> = commit or rollback</span>
+        <span class="chip"><b>Async</b> = a new context</span>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 1 ===== -->
+    <section class="phase" id="p1">
+      <div class="phase-head"><span class="phase-num">P01</span>
+        <div><h2>Beginner Explanation</h2><div class="sub">No jargon — just "one session, from start to finish."</div></div>
+      </div>
+
+      <p>When your code runs on Salesforce, it doesn't just run "somewhere, forever." It runs inside a <strong>bounded session</strong> that has a clear beginning and a clear end. Something kicks it off — a user saving a record, an app calling in, a scheduled job waking up — and from that moment until all the work set off by that event finishes, you're inside <em>one</em> session. That session is the <strong>execution context</strong>.</p>
+
+      <p>Why does the boundary matter so much? Because everything important is measured and managed <em>per session</em>. Your resource allowance (the governor limits from Lesson 03) is handed out at the start of the session and used up over its course. Anything your code chooses to "remember" mid-session is forgotten the moment the session ends. And all the database changes you make are finalized together at the end — or, if something goes wrong, thrown away together.</p>
+
+      <div class="call why">
+        <div class="ct">◆ Plain definition</div>
+        <p>An <strong>execution context</strong> is the scope and lifetime within which a unit of Apex runs — from the triggering event (the entry point) until all synchronous code it sets off completes. It is the boundary of a single transaction, and it's what governor limits, static state, and commit/rollback are all scoped to.</p>
+      </div>
+
+      <p>Three everyday comparisons:</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Everyday situation</th><th>How it mirrors an execution context</th></tr></thead>
+        <tbody>
+          <tr><td>A shift at a shared workshop</td><td>Badge in, get an allowance of materials/time, do tasks, badge out. Tally and clean slate per shift, like limits and statics per context.</td></tr>
+          <tr><td>A shopping trip with a fixed budget</td><td>One trip, one budget spent across purchases; the budget resets next trip. Limits reset per context.</td></tr>
+          <tr><td>A bank transfer (all-or-nothing)</td><td>Either every step of the transfer succeeds and commits, or the whole thing reverses. Atomic, like a transaction.</td></tr>
+        </tbody>
+      </table></div>
+
+      <p>The four facts a beginner must walk away with:</p>
+      <ol>
+        <li><strong>Code runs inside a bounded context</strong> that starts at an entry point and ends when all synchronous work finishes.</li>
+        <li><strong>Governor limits are scoped to the context</strong> — handed out at the start, used across it, reset at the end (Lesson 03).</li>
+        <li><strong>Static variables live only for the context</strong> — they hold shared state during the run and are discarded when it ends.</li>
+        <li><strong>The context is one atomic transaction</strong> — all changes commit together at the end, or all roll back on an unhandled error.</li>
+      </ol>
+    </section>
+
+    <!-- ===== PHASE 2 ===== -->
+    <section class="phase" id="p2">
+      <div class="phase-head"><span class="phase-num">P02</span>
+        <div><h2>Why the Execution Context Exists</h2><div class="sub">The boundary that makes limits, state, and integrity all possible.</div></div>
+      </div>
+
+      <p>The execution context isn't a feature you turn on — it's the fundamental unit the platform uses to schedule, meter, and isolate work. Almost everything you've learned in this track <em>depends</em> on there being a well-defined boundary around a unit of execution.</p>
+
+      <div class="call why">
+        <div class="ct">◆ The core idea</div>
+        <p>To fairly share a multi-tenant platform (Lesson 02), the system must be able to say "this much work, this many resources, this one outcome." The execution context <em>is</em> that "this" — a bounded unit it can budget (limits), reason about (state lifetime), and guarantee (atomic commit/rollback). Without a boundary, none of those guarantees would be definable.</p>
+      </div>
+
+      <div class="tbl"><table>
+        <thead><tr><th>What the context enables</th><th>Why a boundary is required</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Scoped governor limits</strong></td><td>Limits are "per transaction." That phrase only means something if there's a defined start and end — the execution context supplies both, and limits reset at its boundary (Lesson 03).</td></tr>
+          <tr><td><strong>Atomicity (all-or-nothing)</strong></td><td>Data integrity requires that a unit of work either fully succeeds or fully reverses. The context defines the unit that commits or rolls back together.</td></tr>
+          <tr><td><strong>Predictable state lifetime</strong></td><td>Static variables give you a place to share data <em>within</em> a run (e.g., recursion guards). That's only safe because the context bounds when statics live and die.</td></tr>
+          <tr><td><strong>Isolation between requests</strong></td><td>One user's session must not leak state or resources into another's. Separate contexts guarantee separate slates.</td></tr>
+          <tr><td><strong>A home for the order of execution</strong></td><td>The precise sequence of triggers, validation, flows, and workflow only makes sense within a single save's context.</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="call arch">
+        <div class="ct">✓ The capstone insight</div>
+        <p>This is why the execution context is the last lesson: it's the <em>frame</em> the others live in. Multi-tenancy (02) is <em>why</em> boundaries matter; governor limits (03) are metered <em>per context</em>; compilation (04) produces the bytecode that <em>runs in</em> a context. Learn the context and the whole platform stops being a list of rules and becomes one coherent system.</p>
+      </div>
+
+      <h3>Why async gets its own context</h3>
+      <p>When you push work to <code class="inline">@future</code>, Queueable, or Batch (Lesson 03's escape valve), each of those runs in a <strong>brand-new execution context</strong> — new limits, fresh statics, its own transaction. This is deliberate: it lets you do more total work than one budget allows by splitting it across multiple bounded contexts, each independently metered and independently atomic. The boundary is exactly what makes "defer it to async" a coherent strategy rather than a loophole.</p>
+    </section>
+
+    <!-- ===== PHASE 3 ===== -->
+    <section class="phase" id="p3">
+      <div class="phase-head"><span class="phase-num">P03</span>
+        <div><h2>Internal Working</h2><div class="sub">What starts a context, what happens inside, and what ends it.</div></div>
+      </div>
+
+      <p>Every execution context has the same shape: an entry point opens it, code runs (often re-entrantly), and a boundary closes it — committing or rolling back. What varies is the entry point.</p>
+
+      <h3>Entry points that start an execution context</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Entry point</th><th>Sync/Async</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>Record DML (a save firing triggers)</td><td>Sync</td><td>The most common; runs the full order of execution.</td></tr>
+          <tr><td>Anonymous Apex (Execute Anonymous)</td><td>Sync</td><td>One run in the Developer Console.</td></tr>
+          <tr><td>@AuraEnabled method (LWC/Aura)</td><td>Sync</td><td>One method invocation from the UI.</td></tr>
+          <tr><td>Visualforce controller action</td><td>Sync</td><td>Page load or an action method.</td></tr>
+          <tr><td>Apex REST / SOAP web service</td><td>Sync</td><td>One inbound API request.</td></tr>
+          <tr><td>@future method</td><td>Async</td><td>New context, fresh limits, no shared statics.</td></tr>
+          <tr><td>Queueable (execute)</td><td>Async</td><td>New context; supports controlled chaining.</td></tr>
+          <tr><td>Batch Apex (start / each execute / finish)</td><td>Async</td><td><strong>Each</strong> method is a separate context with its own limits.</td></tr>
+          <tr><td>Scheduled Apex (execute)</td><td>Async</td><td>Runs on a schedule in its own context.</td></tr>
+          <tr><td>Platform Event trigger (subscriber)</td><td>Async</td><td>Runs in its own context when events are delivered.</td></tr>
+          <tr><td>Inbound email service</td><td>Sync</td><td><code>handleInboundEmail</code> per message.</td></tr>
+          <tr><td>Flow / Process invoking Apex (InvocableMethod)</td><td>Sync*</td><td>Runs within the surrounding transaction's context.</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="call gov">
+        <div class="ct">▲ The key mental split</div>
+        <p><strong>Synchronous entry points</strong> run everything in <em>one</em> context/transaction. <strong>Asynchronous entry points</strong> each open a <em>separate</em> context with fresh limits and fresh statics. Crossing the async boundary means you leave your current limits and static state behind entirely.</p>
+      </div>
+
+      <h3>What happens inside — re-entrancy</h3>
+      <p>A context isn't always a straight line. Within a single record-save context, your code can perform DML that fires <em>more</em> triggers, and a workflow field update or record-triggered flow can cause before/after update triggers to fire <strong>a second time</strong> — all still inside the same context, sharing the same limits and statics. This re-entrancy is why static recursion guards exist (covered in Phase 6) and why the trigger recursion depth is capped at 16 (Lesson 03).</p>
+
+      <h3>What ends a context</h3>
+      <dl class="kv">
+        <dt>Success</dt><dd>All synchronous code completes → all DML is committed to the database together → static variables are discarded → limits reset. Post-commit async jobs (queued <code class="inline">@future</code>/Queueable, publish-after-commit events) then start their own new contexts.</dd>
+        <dt>Failure</dt><dd>An unhandled exception (including an uncatchable governor <code class="inline">LimitException</code> from Lesson 03) → the <strong>entire transaction rolls back</strong> → nothing is committed → the context ends. (Savepoints allow partial rollback within the context; see Phase 6.)</dd>
+      </dl>
+
+      <div class="call note">
+        <div class="ct">● Where limits and state "live"</div>
+        <p>Governor limits and static variables are both <strong>properties of the execution context</strong>. They come into being when it starts and cease when it ends. That single fact explains why limits reset per transaction, why statics don't persist between requests, and why async (a new context) sees neither the caller's remaining limits nor its statics.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 4 ===== -->
+    <section class="phase" id="p4">
+      <div class="phase-head"><span class="phase-num">P04</span>
+        <div><h2>Order of Execution &amp; State</h2><div class="sub">The two things that confuse everyone: the precise save sequence, and how static state behaves.</div></div>
+      </div>
+
+      <h3>Part 1 — The Order of Execution (a record save)</h3>
+      <p>When a record is saved, the platform runs a fixed, well-documented sequence <em>within the one execution context</em>. Knowing it is the difference between guessing and knowing why automations fire when they do.</p>
+
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">order-of-execution.txt</span></div><code>   1  load original record (or initialize for upsert)
+   2  load new field values; system validation (UI: layout rules,
+        required fields, formats, max length)
+   3  execute BEFORE-SAVE record-triggered flows
+   4  execute BEFORE triggers
+   5  run most system validation again + custom VALIDATION RULES
+        + duplicate rules
+   6  save record to the database  (NOT committed yet)
+   7  execute AFTER triggers
+   8  execute assignment rules, auto-response rules
+   9  execute WORKFLOW rules
+        └─ workflow field update? → record saved again →
+           BEFORE/AFTER update triggers fire AGAIN (re-entrancy!)
+  10  execute AFTER-SAVE record-triggered flows
+  11  execute escalation & entitlement rules
+  12  roll-up summary / cross-object formula updates in parent
+        (& grandparent) → can fire THEIR triggers
+  13  evaluate criteria-based sharing rules
+  14  COMMIT all DML to the database
+  15  post-commit: send email, run @future/Queueable,
+        publish-after-commit platform events (NEW contexts)</code></pre>
+
+      <div class="call gov">
+        <div class="ct">▲ The two things people miss</div>
+        <p>(1) <strong>Nothing is committed until step 14</strong> — the record is "saved" at step 6 but the transaction can still roll everything back. (2) <strong>Workflow field updates re-fire triggers</strong> (step 9), so your before/after update logic can run twice in one save. Both facts are pure consequences of it all being one execution context.</p>
+      </div>
+
+      <h3>Part 2 — Static state and its lifetime</h3>
+      <p>A <code class="inline">static</code> variable in Apex belongs to the <strong>execution context</strong>, not to any object instance and not to the org. It is created when the context first loads the class and <strong>persists for the entire context</strong> — across every trigger invocation, every method call, every re-entrant fire — and is then <strong>discarded when the context ends</strong>.</p>
+
+      <div class="tbl"><table>
+        <thead><tr><th>Kind of state</th><th>Lifetime</th><th>Typical use</th></tr></thead>
+        <tbody>
+          <tr><td><code>static</code> variable</td><td>The whole execution context; reset when it ends.</td><td>Recursion guards, per-transaction caches, "have I already done X this transaction?"</td></tr>
+          <tr><td>Instance variable</td><td>As long as the object exists.</td><td>Per-object working data.</td></tr>
+          <tr><td>Local variable</td><td>The method call.</td><td>Scratch values.</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="call trap">
+        <div class="ct">✖ The static misconception</div>
+        <p>Statics are <strong>not</strong> global memory that persists between requests, and they are <strong>not</strong> shared across the async boundary. Each new execution context — including every <code class="inline">@future</code>, Queueable, and Batch <code class="inline">execute()</code> — starts with completely fresh statics. Never rely on a static value "surviving" into an async job; pass it explicitly instead.</p>
+      </div>
+
+      <h3>Part 3 — Sync vs. async contexts, side by side</h3>
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">sync-vs-async-context.map</span></div><code>  SYNCHRONOUS                         ASYNCHRONOUS (@future/Queueable/Batch)
+  ───────────                         ─────────────────────────────────────
+  one entry point                     a NEW context per job
+  one shared limit budget             fresh, often HIGHER limits (Lesson 03)
+  statics persist across the run      statics START FRESH (nothing carried)
+  one atomic transaction              its own atomic transaction
+  commits at the end                  commits at the end of the async run
+        │                                     ▲
+        └── enqueue async ────────────────────┘  (state must be PASSED in)</code></pre>
+    </section>
+
+    <!-- ===== PHASE 5 ===== -->
+    <section class="phase" id="p5">
+      <div class="phase-head"><span class="phase-num">P05</span>
+        <div><h2>Real Enterprise Examples</h2><div class="sub">Where execution-context behavior decides outcomes in real orgs.</div></div>
+      </div>
+
+      <h3>1 · The trigger that fired twice and doubled a total</h3>
+      <p>A trigger increments a rollup on save. A workflow field update on the same object causes the update triggers to fire <em>again</em> within the same context (order-of-execution step 9), so the increment runs twice and the total is wrong. <strong>The fix:</strong> a <strong>static recursion guard</strong> — a boolean held in a static variable that's set on the first run so the second, re-entrant fire is skipped. This works precisely because statics persist across the whole execution context.</p>
+
+      <h3>2 · "You have uncommitted work pending" on a callout</h3>
+      <p>Code performs a DML update and then tries an HTTP callout in the same context. Salesforce throws <code class="inline">You have uncommitted work pending</code>. <strong>Why:</strong> a callout can't happen after uncommitted DML in the same transaction, because the platform won't hold a transaction open across an external call. <strong>The fix:</strong> move the callout to an asynchronous context (<code class="inline">@future(callout=true)</code> or Queueable) — a <em>new</em> execution context that runs after commit. The boundary is the whole explanation.</p>
+
+      <h3>3 · The Mixed DML error nobody saw coming</h3>
+      <p>A process inserts a User (a setup object) and updates an Account (a non-setup object) in the same context, and hits <code class="inline">MIXED_DML_OPERATION</code>. <strong>Why:</strong> setup and non-setup objects can't be modified in the same transaction. <strong>The fix:</strong> separate them across execution contexts — do one in an async method (<code class="inline">@future</code>), or use <code class="inline">System.runAs</code> in tests. Again, the constraint is defined by the transaction boundary.</p>
+
+      <h3>4 · Static cache that "went stale" across async</h3>
+      <p>A team caches configuration in a static Map to avoid re-querying, which works beautifully within a synchronous request. Then they enqueue a Queueable and find the cache empty. <strong>Why:</strong> the Queueable is a new execution context with fresh statics — the cache was never carried over. <strong>The fix:</strong> re-load (or pass) the needed data inside the async context. Understanding that statics are per-context turns a baffling bug into an obvious one.</p>
+
+      <div class="call arch">
+        <div class="ct">✓ The pattern across all four</div>
+        <p>Every one of these is the execution context asserting itself: re-entrancy within a context (1), the no-callout-after-DML transaction rule (2), the mixed-DML transaction rule (3), and fresh statics per context (4). None of them make sense without the boundary; all of them are obvious with it.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 6 ===== -->
+    <section class="phase" id="p6">
+      <div class="phase-head"><span class="phase-num">P06</span>
+        <div><h2>Coding Examples — Every Keyword Explained</h2><div class="sub">Recursion guards, context variables, the async boundary, and savepoints.</div></div>
+      </div>
+
+      <h3>Example 1 — a static recursion guard</h3>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">RecursionGuard.cls</span></div><code><span class="kw">public class</span> <span class="ty">AccountTriggerHandler</span> {
+    <span class="cm">// static → one value for the WHOLE execution context</span>
+    <span class="kw">private</span> <span class="kw">static</span> <span class="ty">Boolean</span> hasRun = <span class="kw">false</span>;
+
+    <span class="kw">public</span> <span class="kw">static</span> <span class="kw">void</span> handle(<span class="ty">List</span>&lt;<span class="ty">Account</span>&gt; records) {
+        <span class="kw">if</span> (hasRun) <span class="kw">return</span>;   <span class="cm">// second, re-entrant fire is skipped</span>
+        hasRun = <span class="kw">true</span>;         <span class="cm">// persists across the context (survives re-entry)</span>
+        <span class="cm">// ...do the work once per transaction...</span>
+    }
+}</code></pre>
+      <ul>
+        <li><code class="inline">private static Boolean hasRun</code> — a <strong>static</strong> field: exactly one copy exists for the whole execution context, shared across every trigger fire within it.</li>
+        <li>Because a workflow update can re-fire the trigger in the same context (order-of-execution step 9), the guard stops the logic running twice.</li>
+        <li><strong>The point:</strong> statics are the canonical tool for "do this once per transaction," and they work <em>because</em> their lifetime is the execution context.</li>
+      </ul>
+
+      <h3>Example 2 — trigger context variables</h3>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">AccountTrigger.trigger</span></div><code><span class="kw">trigger</span> AccountTrigger <span class="kw">on</span> <span class="ty">Account</span> (<span class="kw">before update</span>, <span class="kw">after update</span>) {
+    <span class="kw">if</span> (<span class="ty">Trigger</span>.isBefore &amp;&amp; <span class="ty">Trigger</span>.isUpdate) {
+        <span class="kw">for</span> (<span class="ty">Account</span> a : <span class="ty">Trigger</span>.new) {
+            <span class="ty">Account</span> old = <span class="ty">Trigger</span>.oldMap.get(a.Id);   <span class="cm">// prior values</span>
+            <span class="kw">if</span> (a.Name != old.Name) { <span class="cm">/* react to the change */</span> }
+        }
+    }
+}</code></pre>
+      <ul>
+        <li><code class="inline">Trigger.isBefore</code> / <code class="inline">Trigger.isUpdate</code> — context flags describing <em>where in the order of execution</em> this fire is happening.</li>
+        <li><code class="inline">Trigger.new</code> / <code class="inline">Trigger.oldMap</code> — the records in this context and their prior state; only populated during a trigger's context.</li>
+        <li><strong>The point:</strong> these variables exist <em>only</em> within a trigger's execution context and tell you precisely which phase you're in.</li>
+      </ul>
+
+      <h3>Example 3 — crossing the async boundary (state must be passed)</h3>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">AsyncBoundary.cls</span></div><code><span class="kw">public class</span> <span class="ty">SyncCaller</span> {
+    <span class="kw">private</span> <span class="kw">static</span> <span class="ty">Set</span>&lt;<span class="ty">Id</span>&gt; cache = <span class="kw">new</span> <span class="ty">Set</span>&lt;<span class="ty">Id</span>&gt;();  <span class="cm">// lives in THIS context only</span>
+
+    <span class="kw">public</span> <span class="kw">static</span> <span class="kw">void</span> run(<span class="ty">Set</span>&lt;<span class="ty">Id</span>&gt; ids) {
+        cache.addAll(ids);
+        <span class="cm">// ✖ WRONG: the Queueable can't see 'cache' — new context, fresh statics</span>
+        <span class="ty">System</span>.enqueueJob(<span class="kw">new</span> <span class="ty">Worker</span>(ids));  <span class="cm">// ✓ pass state explicitly</span>
+    }
+}
+<span class="kw">public class</span> <span class="ty">Worker</span> <span class="kw">implements</span> <span class="ty">Queueable</span> {
+    <span class="kw">private</span> <span class="ty">Set</span>&lt;<span class="ty">Id</span>&gt; ids;
+    <span class="kw">public</span> Worker(<span class="ty">Set</span>&lt;<span class="ty">Id</span>&gt; ids) { <span class="kw">this</span>.ids = ids; }  <span class="cm">// carried via constructor</span>
+    <span class="kw">public</span> <span class="kw">void</span> execute(<span class="ty">QueueableContext</span> ctx) {
+        <span class="cm">// runs in a NEW context: fresh limits, fresh statics</span>
+        <span class="ty">List</span>&lt;<span class="ty">Account</span>&gt; accts = [<span class="kw">SELECT</span> Id <span class="kw">FROM</span> Account <span class="kw">WHERE</span> Id <span class="kw">IN</span> :ids];
+    }
+}</code></pre>
+      <ul>
+        <li>The static <code class="inline">cache</code> is invisible to the Queueable because async opens a <strong>new execution context</strong> with its own statics.</li>
+        <li>State crosses the boundary only by being <strong>passed explicitly</strong> (here, through the constructor).</li>
+        <li><strong>The point:</strong> "it worked synchronously but the async job saw nothing" is always this — respect the context boundary.</li>
+      </ul>
+
+      <h3>Example 4 — savepoint &amp; rollback within a context</h3>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">Savepoints.cls</span></div><code><span class="ty">Savepoint</span> sp = <span class="ty">Database</span>.setSavepoint();   <span class="cm">// mark a point in this transaction</span>
+<span class="kw">try</span> {
+    <span class="kw">update</span> risky;                          <span class="cm">// some DML</span>
+    <span class="kw">insert</span> more;                            <span class="cm">// more DML</span>
+} <span class="kw">catch</span> (<span class="ty">Exception</span> e) {
+    <span class="ty">Database</span>.rollback(sp);                 <span class="cm">// undo back to the savepoint...</span>
+    <span class="cm">// ...but the SAME execution context continues</span>
+}</code></pre>
+      <ul>
+        <li><code class="inline">Database.setSavepoint()</code> — records the transaction's state at this point <em>within the current context</em>.</li>
+        <li><code class="inline">Database.rollback(sp)</code> — reverts database changes made after the savepoint, without ending the context.</li>
+        <li><strong>The point:</strong> atomicity is at the context level by default, but savepoints give you controlled partial rollback <em>inside</em> that boundary. (Note: rolling back does not restore consumed governor limits.)</li>
+      </ul>
+
+      <div class="call arch">
+        <div class="ct">✓ The whole topic in four snippets</div>
+        <p>Statics persist within a context so they guard recursion (Ex. 1) → context variables tell you where you are (Ex. 2) → async is a separate context so state must be passed (Ex. 3) → and savepoints give partial rollback inside the atomic boundary (Ex. 4). All four are just the execution-context boundary, applied.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 7 ===== -->
+    <section class="phase" id="p7">
+      <div class="phase-head"><span class="phase-num">P07</span>
+        <div><h2>Visual Learning</h2><div class="sub">The context lifecycle, the order of execution, and a state-lifetime table.</div></div>
+      </div>
+
+      <h3>The lifecycle of one execution context</h3>
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">context-lifecycle.map</span></div><code>   entry point fires
+        │
+        ▼
+   [ limits = 0 ] [ statics initialized ]
+        │
+        ▼
+   run bytecode ──► order of execution ──► (re-entrant fires share
+        │                                    the same limits + statics)
+        ▼
+   all synchronous work done?
+        │
+   ┌────┴─────────────┐
+  YES                FAILURE (unhandled exception / LimitException)
+   │                  │
+   ▼                  ▼
+  COMMIT all DML    ROLL BACK all DML
+   │                  │
+   └────────┬─────────┘
+            ▼
+   statics discarded · limits reset · context ENDS
+            │
+            ▼
+   post-commit async → NEW contexts (each fresh)</code></pre>
+
+      <h3>Order of execution — the compressed view</h3>
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">ooe-compressed.txt</span></div><code>  load ─► before-save flow ─► BEFORE trigger ─► validation/dup rules
+       ─► save (uncommitted) ─► AFTER trigger ─► workflow
+       ─► (workflow field update? re-fire before/after triggers)
+       ─► after-save flow ─► rollups/cross-object formulas
+       ─► sharing rules ─► COMMIT ─► post-commit (email, async, events)
+                                        ▲ everything above = ONE context</code></pre>
+
+      <h3>State &amp; limits lifetime cheat-table</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Thing</th><th>When it starts</th><th>When it ends</th><th>Crosses async?</th></tr></thead>
+        <tbody>
+          <tr><td>Governor limits</td><td>Context start (at zero)</td><td>Context end (reset)</td><td>No — async gets fresh limits</td></tr>
+          <tr><td><code>static</code> variable</td><td>First class load in the context</td><td>Context end (discarded)</td><td>No — async gets fresh statics</td></tr>
+          <tr><td>Uncommitted DML</td><td>When you DML</td><td>Committed at context end (or rolled back)</td><td>No — commit is per context</td></tr>
+          <tr><td>Trigger context vars</td><td>Trigger fire</td><td>End of that trigger's execution</td><td>No</td></tr>
+          <tr><td>Instance variable</td><td>Object creation</td><td>When object is unreferenced</td><td>Only if the object is passed</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ===== PHASE 8 ===== -->
+    <section class="phase" id="p8">
+      <div class="phase-head"><span class="phase-num">P08</span>
+        <div><h2>Common Mistakes — 60 of Them</h2><div class="sub">20 beginner · 20 experienced · 20 senior/architect. Nearly every "weird timing" bug is a misunderstanding of the context boundary.</div></div>
+      </div>
+
+      <h3>Top 20 — Beginner</h3>
+      <ol class="mlist">
+        <li>Thinking static variables persist between transactions. <span class="fix">→ They live only for one execution context.</span></li>
+        <li>Not knowing governor limits reset per execution context. <span class="fix">→ Each context starts at zero (Lesson 03).</span></li>
+        <li>Assuming DML is committed immediately. <span class="fix">→ It's committed at the end of the context.</span></li>
+        <li>Confusing "saved" with "committed." <span class="fix">→ The record saves mid-order but commits at the end.</span></li>
+        <li>Not knowing what starts a new context. <span class="fix">→ Entry points: save, API, LWC method, async job, flow, email.</span></li>
+        <li>Thinking async shares state with the caller. <span class="fix">→ Async is a new context with fresh statics.</span></li>
+        <li>Not knowing triggers can fire twice in one save. <span class="fix">→ Workflow field updates re-fire update triggers.</span></li>
+        <li>Trying a callout after DML in the same context. <span class="fix">→ Do callouts async ("uncommitted work pending").</span></li>
+        <li>Not understanding trigger context variable scope. <span class="fix">→ Trigger.new/old exist only in that trigger's context.</span></li>
+        <li>Assuming rollback restores governor limits. <span class="fix">→ It reverts DML, not consumed limits.</span></li>
+        <li>Thinking each trigger fire is a separate transaction. <span class="fix">→ They share one context and its budget.</span></li>
+        <li>Not knowing before vs. after trigger timing. <span class="fix">→ Before runs pre-save; after runs post-save, pre-commit.</span></li>
+        <li>Assuming validation rules run before before-triggers. <span class="fix">→ Custom validation runs after before-triggers.</span></li>
+        <li>Not knowing platform event subscribers run in their own context. <span class="fix">→ They execute asynchronously, separately.</span></li>
+        <li>Thinking @future runs immediately/synchronously. <span class="fix">→ It runs later in a new async context.</span></li>
+        <li>Believing statics carry across the async boundary. <span class="fix">→ Async starts with fresh statics.</span></li>
+        <li>Trying to share a static Map into a Queueable. <span class="fix">→ Pass state via the constructor instead.</span></li>
+        <li>Not knowing an unhandled exception rolls back everything. <span class="fix">→ The whole transaction reverts.</span></li>
+        <li>Confusing instance and static variable lifetimes. <span class="fix">→ Instance = per object; static = per context.</span></li>
+        <li>Assuming the order of execution is arbitrary. <span class="fix">→ It's a fixed, documented sequence.</span></li>
+      </ol>
+
+      <h3>Top 20 — Experienced</h3>
+      <ol class="mlist amber">
+        <li>No recursion guard → trigger logic runs multiple times. <span class="fix">→ Use a static boolean/set guard.</span></li>
+        <li>Relying on static state surviving into async. <span class="fix">→ Pass needed data into the async job.</span></li>
+        <li>Callout after DML without going async. <span class="fix">→ Use @future(callout=true)/Queueable after commit.</span></li>
+        <li>Mixed DML (setup + non-setup) in one context. <span class="fix">→ Separate via async or System.runAs.</span></li>
+        <li>Ignoring workflow re-entrancy in logic. <span class="fix">→ Account for update triggers firing twice.</span></li>
+        <li>Splitting order-dependent logic wrongly between before/after. <span class="fix">→ Put field defaulting in before, related DML in after.</span></li>
+        <li>Assuming parent rollups won't fire their triggers. <span class="fix">→ Cross-object updates can fire parent triggers.</span></li>
+        <li>Not using savepoints for partial rollback where needed. <span class="fix">→ setSavepoint/rollback within the context.</span></li>
+        <li>Using statics as a cross-transaction cache. <span class="fix">→ Use Platform Cache/persistent store for that.</span></li>
+        <li>Not passing state into async explicitly. <span class="fix">→ Constructor/args carry it across the boundary.</span></li>
+        <li>Forgetting each Batch execute() is a fresh context. <span class="fix">→ Don't rely on state between chunks.</span></li>
+        <li>Assuming limits carry across chained Queueables. <span class="fix">→ Each link is a new context with fresh limits.</span></li>
+        <li>Doing DML before a callout in a trigger path. <span class="fix">→ Reorder or make the callout async.</span></li>
+        <li>Not handling "uncommitted work pending." <span class="fix">→ Move callouts out of the DML transaction.</span></li>
+        <li>Placing validation in after-triggers where before fits. <span class="fix">→ Validate/adjust in before-triggers.</span></li>
+        <li>Forgetting post-commit logic runs after commit. <span class="fix">→ Email/async fire only once data is committed.</span></li>
+        <li>Recursive DML hitting the 16-level depth cap. <span class="fix">→ Guard recursion; redesign cascading updates.</span></li>
+        <li>Mutable static state causing cross-invocation bugs. <span class="fix">→ Reset/scope statics carefully within the context.</span></li>
+        <li>Assuming platform-event publish is synchronous with the subscriber. <span class="fix">→ Subscribers run separately/async.</span></li>
+        <li>Not testing re-entrant/recursive scenarios. <span class="fix">→ Add tests that trigger workflow re-fires.</span></li>
+      </ol>
+
+      <h3>Top 20 — Senior / Architect</h3>
+      <ol class="mlist red">
+        <li>No trigger framework governing recursion/order org-wide. <span class="fix">→ One-trigger-per-object + handler with guards.</span></li>
+        <li>Designing cross-object automation without mapping the order of execution. <span class="fix">→ Model the full save lifecycle first.</span></li>
+        <li>Synchronous callouts holding transactions open. <span class="fix">→ Async callout patterns; keep transactions short.</span></li>
+        <li>No strategy for mixed-DML separation in complex flows. <span class="fix">→ Isolate setup-object DML into its own context.</span></li>
+        <li>Relying on non-guaranteed execution order (e.g., among same-object triggers). <span class="fix">→ Consolidate into one controlled handler.</span></li>
+        <li>No idempotency design for async contexts (retries). <span class="fix">→ Make async replay-safe.</span></li>
+        <li>Overloading one save's context with too much automation. <span class="fix">→ Offload work async; reduce re-entrancy/CPU.</span></li>
+        <li>No governance over what fires on hot objects. <span class="fix">→ Change control on context-heavy objects.</span></li>
+        <li>Not separating real-time from post-commit/async concerns. <span class="fix">→ Clear boundaries between phases.</span></li>
+        <li>Assuming state can be shared across contexts. <span class="fix">→ Persist it (custom object/Platform Cache) deliberately.</span></li>
+        <li>Ignoring partial-rollback semantics in error-handling design. <span class="fix">→ Design savepoint/rollback strategy explicitly.</span></li>
+        <li>Designing without knowing when triggers re-fire. <span class="fix">→ Account for workflow/flow re-entrancy.</span></li>
+        <li>Chaining async without bounding depth/volume. <span class="fix">→ Cap chains; add circuit breakers.</span></li>
+        <li>No transaction-finalizer plan for Queueable failure. <span class="fix">→ Use Finalizers to handle async outcomes.</span></li>
+        <li>Designing as if rollback restores limits. <span class="fix">→ It doesn't; budget limits regardless of rollback.</span></li>
+        <li>Mixing setup/non-setup operations in integration flows. <span class="fix">→ Separate contexts by object type.</span></li>
+        <li>No clear ownership of the order of execution across teams/packages. <span class="fix">→ Document and govern automation order.</span></li>
+        <li>Treating async as "sync but later." <span class="fix">→ It's a different context: fresh limits/statics, own transaction.</span></li>
+        <li>Not using persistent stores for genuinely cross-transaction state. <span class="fix">→ Platform Cache / records, not statics.</span></li>
+        <li>Failing to design the system as bounded, atomic, idempotent contexts. <span class="fix">→ Make the context the unit of design.</span></li>
+      </ol>
+    </section>
+
+    <!-- ===== PHASE 9 ===== -->
+    <section class="phase" id="p9">
+      <div class="phase-head"><span class="phase-num">P09</span>
+        <div><h2>Debugging With the Execution Context</h2><div class="sub">Reading context boundaries in logs and diagnosing the classic context bugs.</div></div>
+      </div>
+
+      <h3>Seeing the context in a debug log</h3>
+      <p>Debug logs explicitly mark execution-context boundaries, which is how you tell "one context" from "several." Learn these markers:</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Log event</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>EXECUTION_STARTED</code> / <code>EXECUTION_FINISHED</code></td><td>The outer boundary of the entire execution context (transaction).</td></tr>
+          <tr><td><code>CODE_UNIT_STARTED</code> / <code>CODE_UNIT_FINISHED</code></td><td>A unit within the context — a trigger fire, a method, a flow. Seeing the same trigger unit twice = re-entrancy.</td></tr>
+          <tr><td><code>DML_BEGIN</code> / <code>DML_END</code></td><td>A DML operation; multiple after triggers indicate cascading saves.</td></tr>
+          <tr><td><code>LIMIT_USAGE_FOR_NS</code></td><td>Cumulative limit usage for the whole context (Lesson 03) — shared across all units in it.</td></tr>
+          <tr><td>Separate <code>EXECUTION_STARTED</code> blocks</td><td>Distinct contexts — e.g., the sync save and a later @future/Queueable each get their own block.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Symptom → cause → fix</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>What you see</th><th>Context root cause</th><th>Fix</th></tr></thead>
+        <tbody>
+          <tr><td>Trigger logic runs twice; totals doubled</td><td>Workflow field update re-fired update triggers in the same context.</td><td>Add a static recursion guard.</td></tr>
+          <tr><td><code>You have uncommitted work pending</code></td><td>A callout attempted after DML in the same context.</td><td>Move the callout to an async context (after commit).</td></tr>
+          <tr><td><code>MIXED_DML_OPERATION</code></td><td>Setup and non-setup objects modified in one context.</td><td>Separate via @future/Queueable or System.runAs (tests).</td></tr>
+          <tr><td>Async job "sees" none of the caller's state</td><td>New execution context → fresh statics; nothing carried.</td><td>Pass state into the async job explicitly.</td></tr>
+          <tr><td><code>Maximum trigger depth exceeded</code></td><td>Recursive DML re-firing triggers past 16 levels.</td><td>Guard recursion; redesign cascading updates.</td></tr>
+          <tr><td>Data "saved" then vanished</td><td>A later step in the context threw; the whole transaction rolled back.</td><td>Handle exceptions; use savepoints for partial rollback.</td></tr>
+          <tr><td>Limits exhausted despite a rollback</td><td>Rollback reverts DML but not consumed governor limits.</td><td>Budget limits regardless; don't rely on rollback to reclaim them.</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="call note">
+        <div class="ct">● Debugging workflow</div>
+        <p>(1) Open the debug log and find the <code>EXECUTION_STARTED/FINISHED</code> boundary — is this one context or several? (2) Count <code>CODE_UNIT_STARTED</code> for your trigger — more than expected means re-entrancy. (3) For "uncommitted work"/mixed DML, the fix is separating operations across contexts. (4) For "async saw nothing," confirm state is passed, not assumed from statics.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 10 ===== -->
+    <section class="phase" id="p10">
+      <div class="phase-head"><span class="phase-num">P10</span>
+        <div><h2>Performance Optimization</h2><div class="sub">bad → better → best → architect, using the context to cache, control re-entrancy, and split work.</div></div>
+      </div>
+
+      <h3>Worked example: an order-save that enriches lines and notifies an external system</h3>
+
+      <h4>① Bad — re-queries per fire, callout inline, no guard</h4>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">tier1_bad.cls</span></div><code><span class="kw">public</span> <span class="kw">static</span> <span class="kw">void</span> handle(<span class="ty">List</span>&lt;<span class="ty">Order__c</span>&gt; orders) {
+    <span class="cm">// re-queries config on EVERY (re-entrant) fire — wasted SOQL</span>
+    <span class="ty">List</span>&lt;<span class="ty">Setting__mdt</span>&gt; cfg = [<span class="kw">SELECT</span> Value__c <span class="kw">FROM</span> Setting__mdt];
+    <span class="kw">update</span> orders;                 <span class="cm">// DML...</span>
+    <span class="ty">HttpResponse</span> r = <span class="kw">new</span> <span class="ty">Http</span>().send(buildReq()); <span class="cm">// ✖ callout AFTER DML → error</span>
+}
+<span class="cm">// Fires twice (workflow), re-queries twice, and throws on the callout.</span></code></pre>
+
+      <h4>② Better — static cache + recursion guard</h4>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">tier2_better.cls</span></div><code><span class="kw">private</span> <span class="kw">static</span> <span class="ty">Boolean</span> done = <span class="kw">false</span>;
+<span class="kw">private</span> <span class="kw">static</span> <span class="ty">List</span>&lt;<span class="ty">Setting__mdt</span>&gt; cfgCache;   <span class="cm">// cache for THIS context</span>
+
+<span class="kw">public</span> <span class="kw">static</span> <span class="kw">void</span> handle(<span class="ty">List</span>&lt;<span class="ty">Order__c</span>&gt; orders) {
+    <span class="kw">if</span> (done) <span class="kw">return</span>;                 <span class="cm">// skip the re-entrant second fire</span>
+    done = <span class="kw">true</span>;
+    <span class="kw">if</span> (cfgCache == <span class="kw">null</span>)            <span class="cm">// query once per context, then reuse</span>
+        cfgCache = [<span class="kw">SELECT</span> Value__c <span class="kw">FROM</span> Setting__mdt];
+    <span class="kw">update</span> orders;
+}</code></pre>
+
+      <h4>③ Best — move the callout to its own async context</h4>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">tier3_best.cls</span></div><code><span class="cm">// after commit, notify externally in a NEW context (fresh limits, no DML conflict)</span>
+<span class="kw">public class</span> <span class="ty">NotifyExternal</span> <span class="kw">implements</span> <span class="ty">Queueable</span>, <span class="ty">Database.AllowsCallouts</span> {
+    <span class="kw">private</span> <span class="ty">Set</span>&lt;<span class="ty">Id</span>&gt; orderIds;
+    <span class="kw">public</span> NotifyExternal(<span class="ty">Set</span>&lt;<span class="ty">Id</span>&gt; ids) { orderIds = ids; }   <span class="cm">// state passed in</span>
+    <span class="kw">public</span> <span class="kw">void</span> execute(<span class="ty">QueueableContext</span> ctx) {
+        <span class="ty">HttpResponse</span> r = <span class="kw">new</span> <span class="ty">Http</span>().send(buildReq(orderIds)); <span class="cm">// safe here</span>
+    }
+}
+<span class="cm">// enqueue from the handler; the callout no longer fights the DML transaction</span></code></pre>
+
+      <h4>④ Architect — design the whole flow as bounded, idempotent contexts</h4>
+      <div class="call arch">
+        <div class="ct">✓ Architect tier</div>
+        <p>Beyond one handler: adopt a <strong>one-trigger-per-object framework</strong> with centralized recursion control so no object's context is ambushed by competing triggers; keep the synchronous save lean and push all external/expensive work to <strong>async contexts</strong> that are <strong>idempotent</strong> (safe to retry) with <strong>Transaction Finalizers</strong> to handle failures; use <strong>Platform Cache</strong> for genuinely cross-transaction data instead of abusing statics; and map the <strong>order of execution</strong> up front so automation is placed in the right phase. The goal: every context is small, predictable, atomic, and re-runnable.</p>
+      </div>
+
+      <h3>The context-health ladder</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Tier</th><th>Move</th><th>What it fixes</th></tr></thead>
+        <tbody>
+          <tr><td>Bad</td><td>Re-query per fire, inline callout, no guard</td><td>Wastes limits, fires twice, throws on callout.</td></tr>
+          <tr><td>Better</td><td>Static cache + recursion guard</td><td>One query per context; logic runs once.</td></tr>
+          <tr><td>Best</td><td>Callout in its own async context</td><td>No DML/callout conflict; fresh limits.</td></tr>
+          <tr><td>Architect</td><td>Trigger framework + idempotent async + Platform Cache</td><td>Small, predictable, atomic, retry-safe contexts.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ===== PHASE 11 ===== -->
+    <section class="phase" id="p11">
+      <div class="phase-head"><span class="phase-num">P11</span>
+        <div><h2>The Security &amp; Integrity Angle</h2><div class="sub">The execution context is where data integrity and several security boundaries are actually enforced.</div></div>
+      </div>
+
+      <p>The context boundary isn't only about performance — it's a load-bearing part of the platform's integrity and security guarantees.</p>
+
+      <h3>1 · Atomicity is a data-integrity guarantee</h3>
+      <p>Because the whole context commits or rolls back together, you can never end up with half-applied changes from an unhandled failure. A save that fires five triggers and updates related records either lands entirely or reverts entirely. This all-or-nothing behavior is what lets you reason about data consistency at all — and it's why leaning on the platform's rollback (rather than ad-hoc cleanup) is the safer pattern.</p>
+
+      <div class="call why">
+        <div class="ct">◆ Why "fail closed" matters</div>
+        <p>On an unhandled exception the transaction fails <em>closed</em> — nothing commits. For integrity-sensitive operations (financial postings, compliance records), that default is a feature: a partial write can't silently corrupt state. Design error handling to preserve this, and use savepoints only for deliberate, controlled partial rollback.</p>
+      </div>
+
+      <h3>2 · The Mixed DML rule is a privilege-boundary control</h3>
+      <p>Salesforce forbids modifying <strong>setup objects</strong> (like User, permission-related objects) and regular objects in the <em>same</em> execution context. This isn't arbitrary: setup/privilege changes are sensitive, and isolating them into their own context/transaction reduces the risk of a single operation entangling ordinary data changes with security-relevant ones. You separate them across contexts (async, or <code class="inline">System.runAs</code> in tests) — a boundary that exists partly for safety.</p>
+
+      <h3>3 · Context-scoped security state</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Aspect</th><th>How the context bounds it</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Running user &amp; sharing</strong></td><td>Sharing mode (<code>with/without sharing</code>) and the running user apply within the context; async contexts run in the appropriate system/user context you must design for.</td></tr>
+          <tr><td><strong>Isolation between requests</strong></td><td>Separate contexts mean one request's state, limits, and uncommitted data never leak into another's — a core multi-tenant isolation property (Lesson 02).</td></tr>
+          <tr><td><strong>No cross-tenant bleed</strong></td><td>Every context is OrgID-scoped; the boundary reinforces that data and execution stay within one tenant.</td></tr>
+          <tr><td><strong>Transaction Finalizers</strong></td><td>Let you handle a Queueable's success/failure cleanly in a controlled follow-up context — important for reliable, auditable async outcomes.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>4 · Idempotency as a resilience control</h3>
+      <p>Because async contexts can be retried (and post-commit work runs separately), integrity-sensitive async logic should be <strong>idempotent</strong> — running it twice must not double-post or duplicate records. Designing each context to be safely re-runnable protects data integrity under retries and partial failures.</p>
+
+      <div class="call arch">
+        <div class="ct">✓ Architect framing</div>
+        <p>The execution context enforces <em>atomicity</em> (all-or-nothing integrity), a <em>privilege boundary</em> (mixed-DML separation), and <em>request isolation</em> (no cross-request/tenant bleed). What it does <em>not</em> do for you: CRUD/FLS/sharing enforcement in Apex (Lesson 02) and behavior correctness (tests). Knowing which guarantees the boundary gives — and which you must add — is the capstone of thinking like a Salesforce architect.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 12 ===== -->
+    <section class="phase" id="p12">
+      <div class="phase-head"><span class="phase-num">P12</span>
+        <div><h2>Interview Preparation</h2><div class="sub">What's asked at each level, with model answers.</div></div>
+      </div>
+
+      <h3>Junior / entry</h3>
+      <div class="faq">
+        <details><summary><span class="q">Q</span>What is an execution context?</summary><div class="ans"><p>The scope and lifetime within which a unit of Apex runs — from a triggering entry point until all synchronous code it sets off completes. It's the boundary of one transaction, and governor limits, static state, and commit/rollback are all scoped to it.</p></div></details>
+        <details><summary><span class="q">Q</span>How long does a static variable live?</summary><div class="ans"><p>For the duration of the execution context (the transaction). It's created when the class first loads in the context and discarded when the context ends — it does not persist between transactions or across the async boundary.</p></div></details>
+        <details><summary><span class="q">Q</span>Name a few things that start a new execution context.</summary><div class="ans"><p>A record save (DML firing triggers), anonymous Apex, an @AuraEnabled/LWC method call, an inbound API request, and each asynchronous job (@future, Queueable, Batch execute, Scheduled).</p></div></details>
+      </div>
+
+      <h3>Mid-level</h3>
+      <div class="faq">
+        <details><summary><span class="q">Q</span>Walk through the order of execution for a record save.</summary><div class="ans"><p>Load the record; system validation; before-save flows; before triggers; validation + duplicate rules; save to DB (uncommitted); after triggers; assignment/auto-response rules; workflow rules (field updates re-fire before/after triggers); after-save flows; escalation/entitlement rules; roll-up/cross-object formula updates in parents; sharing rules; commit; then post-commit work (email, async, publish-after-commit events).</p></div></details>
+        <details><summary><span class="q">Q</span>Why can't you make a callout after DML in the same transaction?</summary><div class="ans"><p>Salesforce won't hold a transaction open across an external call, so a callout after uncommitted DML throws "You have uncommitted work pending." You move the callout into an asynchronous context (e.g., @future(callout=true) or Queueable) that runs after commit, in its own execution context.</p></div></details>
+        <details><summary><span class="q">Q</span>What is the Mixed DML error and how do you resolve it?</summary><div class="ans"><p>You can't modify setup objects (like User) and non-setup objects in the same execution context. Resolve it by separating the operations across contexts — perform one in an async method (@future), or use System.runAs in tests.</p></div></details>
+        <details><summary><span class="q">Q</span>How do you prevent trigger recursion?</summary><div class="ans"><p>Use a static variable (a boolean or a set of processed Ids) as a guard. Because statics persist for the whole execution context, checking/setting the guard on the first fire lets you skip the re-entrant second fire caused by workflow field updates.</p></div></details>
+      </div>
+
+      <h3>Senior / Architect</h3>
+      <div class="faq">
+        <details><summary><span class="q">Q</span>How does the execution context tie the whole platform together?</summary><div class="ans"><p>It's the unit multi-tenancy meters and isolates: governor limits are counted and reset per context, compiled bytecode executes within it, and it defines the atomic transaction. Async work opens new contexts with fresh limits and statics, which is how you exceed a single budget safely. Designing at the level of bounded, atomic, idempotent contexts is the core of scalable Salesforce architecture.</p></div></details>
+        <details><summary><span class="q">Q</span>Static variables persist within a context — how do you handle genuinely cross-transaction state?</summary><div class="ans"><p>Not with statics (they die at context end and don't cross async). Use a persistent store: Platform Cache for fast transient data, or custom objects/Custom Settings/Custom Metadata for durable state. Statics are only for within-context sharing like recursion guards and per-transaction caches.</p></div></details>
+        <details><summary><span class="q">Q</span>How do you design reliable asynchronous processing given context semantics?</summary><div class="ans"><p>Treat each async job as a separate context: pass all needed state explicitly, make the logic idempotent so retries don't double-process, bound chaining depth/volume, use Transaction Finalizers to handle Queueable success/failure, and remember rollback doesn't restore limits. Separate real-time from post-commit concerns cleanly.</p></div></details>
+        <details><summary><span class="q">Q</span>What integrity and security guarantees does the context provide?</summary><div class="ans"><p>Atomicity (all-or-nothing commit/rollback) for data integrity, the mixed-DML rule as a privilege boundary isolating setup-object changes, and request/tenant isolation so state and limits don't leak across contexts. It does not enforce CRUD/FLS/sharing or behavior — those remain the developer's and tests' responsibility.</p></div></details>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 13 ===== -->
+    <section class="phase" id="p13">
+      <div class="phase-head"><span class="phase-num">P13</span>
+        <div><h2>Real Project Scenarios</h2><div class="sub">Context-driven decisions you'll actually make on a delivery.</div></div>
+      </div>
+
+      <h3>Scenario A — "A rollup is double-counting after we added a workflow"</h3>
+      <p><strong>Situation:</strong> A trigger-maintained total became wrong right after a workflow field update was added. <strong>Why:</strong> the field update re-fires the update triggers in the same execution context (order-of-execution step 9), running the increment twice. <strong>Architect move:</strong> add a static recursion guard (and consider moving the logic into a one-trigger-per-object framework so re-entrancy is handled consistently org-wide).</p>
+
+      <h3>Scenario B — "We need to call an external API when an order is saved"</h3>
+      <p><strong>Situation:</strong> A synchronous callout in the save path throws "uncommitted work pending." <strong>Why:</strong> a callout can't follow uncommitted DML in the same context. <strong>Architect move:</strong> enqueue a Queueable (or @future(callout=true)) that runs after commit in its own context, pass the order Ids in explicitly, and make it idempotent with a Finalizer to handle failures. The boundary dictates the pattern.</p>
+
+      <h3>Scenario C — "Provisioning creates a User and updates an Account and fails"</h3>
+      <p><strong>Situation:</strong> An onboarding process hits <code class="inline">MIXED_DML_OPERATION</code>. <strong>Why:</strong> User (setup) and Account (non-setup) can't be DML'd in one context. <strong>Architect move:</strong> split them across contexts — create the User in an async method and update the Account separately (in tests, wrap setup-object DML in System.runAs). Design onboarding as two bounded contexts, not one.</p>
+
+      <h3>Scenario D — "Our async job behaves differently from the same code run synchronously"</h3>
+      <p><strong>Situation:</strong> Logic that relied on cached static config works inline but not in a Queueable. <strong>Why:</strong> the async job is a new execution context with fresh statics and fresh limits. <strong>Architect move:</strong> stop relying on statics across the boundary — pass required data into the job, re-load config inside it (or use Platform Cache), and design the job to be independently correct and idempotent.</p>
+
+      <div class="call arch">
+        <div class="ct">✓ The throughline</div>
+        <p>Every scenario reduces to one question: <em>which execution context is this running in, and what does that context share, forbid, and guarantee?</em> Answer that and re-entrancy, callouts, mixed DML, and async state all become predictable. That question is the whole track in one sentence.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 14 ===== -->
+    <section class="phase" id="p14">
+      <div class="phase-head"><span class="phase-num">P14</span>
+        <div><h2>Best Practices (and the "Why")</h2><div class="sub">Each rule traces to a property of the execution-context boundary.</div></div>
+      </div>
+      <div class="tbl"><table>
+        <thead><tr><th>Practice</th><th>Why it follows from the context boundary</th></tr></thead>
+        <tbody>
+          <tr><td><strong>One trigger per object + a handler framework</strong></td><td>Keeps a single, predictable order and one place to control re-entrancy within the object's context.</td></tr>
+          <tr><td><strong>Use static guards to prevent recursion</strong></td><td>Workflow/flow updates re-fire triggers in the same context; a static (which persists for the context) stops double execution.</td></tr>
+          <tr><td><strong>Use statics only for within-context state</strong></td><td>Statics die at context end and don't cross async — perfect for recursion guards/per-transaction caches, wrong for durable state.</td></tr>
+          <tr><td><strong>Use Platform Cache / records for cross-transaction state</strong></td><td>Because nothing in a context survives it, genuinely persistent data needs a persistent store.</td></tr>
+          <tr><td><strong>Move callouts out of the DML transaction (go async)</strong></td><td>A callout can't follow uncommitted DML in the same context; async opens a new post-commit context.</td></tr>
+          <tr><td><strong>Separate setup and non-setup DML across contexts</strong></td><td>The mixed-DML rule forbids them together; split via async or System.runAs.</td></tr>
+          <tr><td><strong>Pass state explicitly into async jobs</strong></td><td>Async is a new context with fresh statics; nothing is inherited from the caller.</td></tr>
+          <tr><td><strong>Make async logic idempotent</strong></td><td>Async can retry and runs post-commit separately; re-runs must not double-process.</td></tr>
+          <tr><td><strong>Know the order of execution before placing automation</strong></td><td>Before/after triggers, validation, workflow, and flows fire in a fixed sequence within one context.</td></tr>
+          <tr><td><strong>Don't rely on rollback to reclaim limits</strong></td><td>Rollback reverts DML but not consumed governor limits; budget them regardless.</td></tr>
+          <tr><td><strong>Use savepoints for deliberate partial rollback</strong></td><td>Atomicity is context-level by default; savepoints give controlled partial revert inside the boundary.</td></tr>
+          <tr><td><strong>Use Transaction Finalizers for Queueable outcomes</strong></td><td>They let you handle async success/failure reliably in a controlled follow-up context.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ===== PHASE 15 ===== -->
+    <section class="phase" id="p15">
+      <div class="phase-head"><span class="phase-num">P15</span>
+        <div><h2>Hidden Details &amp; Traps</h2><div class="sub">The non-obvious truths that catch even experienced developers.</div></div>
+      </div>
+
+      <div class="call trap">
+        <div class="ct">✖ Trap 1 — Statics are not global, persistent memory</div>
+        <p>The most common misconception. A static lives for <em>one</em> execution context and is gone when it ends. It does not persist between transactions and is <strong>not</strong> shared into async jobs. Treat it as per-transaction scratch space, never as a durable cache.</p>
+      </div>
+      <div class="call trap">
+        <div class="ct">✖ Trap 2 — "Saved" is not "committed"</div>
+        <p>In the order of execution the record is written to the database mid-sequence (step 6) but the transaction isn't committed until the very end (step 14). A later step throwing an exception rolls back that "saved" record. Never assume data is durable until the context completes.</p>
+      </div>
+      <div class="call trap">
+        <div class="ct">✖ Trap 3 — Triggers can fire twice in one save</div>
+        <p>A workflow field update (or after-save flow that updates the record) causes before/after update triggers to run <em>again</em> within the same context. Logic that isn't guarded will double-execute. This surprises people because they think of a save as "one pass."</p>
+      </div>
+      <div class="call trap">
+        <div class="ct">✖ Trap 4 — Rollback doesn't refund governor limits</div>
+        <p>Rolling back to a savepoint (or a full transaction rollback) reverts <em>data</em>, but the SOQL/DML/CPU you already consumed still counts against the context's limits. You can roll back and still hit a limit exception. Budget as if consumed resources are spent for good.</p>
+      </div>
+      <div class="call trap">
+        <div class="ct">✖ Trap 5 — Async is a different world, not "sync later"</div>
+        <p>Crossing into @future/Queueable/Batch means a new context: fresh limits, fresh statics, its own transaction, and its own commit. Code that depended on the caller's state or remaining limits will behave differently. Design async as independent, self-sufficient units.</p>
+      </div>
+      <div class="call trap">
+        <div class="ct">✖ Trap 6 — Trigger order among same-object triggers isn't guaranteed</div>
+        <p>If an object has multiple triggers, the order in which they fire within the context is not guaranteed. Relying on it creates fragile, non-deterministic behavior. This is the strongest argument for the one-trigger-per-object pattern with an explicit handler order.</p>
+      </div>
+      <div class="call note">
+        <div class="ct">● Subtle but useful</div>
+        <p>The single most clarifying habit is reading the <code class="inline">EXECUTION_STARTED/FINISHED</code> markers in a debug log. They show you exactly where each context begins and ends — instantly revealing whether a bug is re-entrancy within one context or state assumptions across separate contexts (the sync save vs. the later async job).</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 16 ===== -->
+    <section class="phase" id="p16">
+      <div class="phase-head"><span class="phase-num">P16</span>
+        <div><h2>50 Frequently Asked Questions</h2><div class="sub">Rapid-fire clarifications. Click any to expand.</div></div>
+      </div>
+      <div class="faq">
+        <details><summary><span class="q">01</span>What is an execution context in one sentence?</summary><div class="ans"><p>The bounded lifetime a unit of Apex runs in — one transaction — to which governor limits, static state, and commit/rollback are all scoped.</p></div></details>
+        <details><summary><span class="q">02</span>Is an execution context the same as a transaction?</summary><div class="ans"><p>Effectively yes for our purposes — the execution context defines the transaction boundary that commits or rolls back atomically.</p></div></details>
+        <details><summary><span class="q">03</span>What starts a new execution context?</summary><div class="ans"><p>An entry point: a record save, anonymous Apex, an LWC/Aura method, a Visualforce action, an inbound API call, an inbound email, a flow-invoked method, or any async job.</p></div></details>
+        <details><summary><span class="q">04</span>Do async jobs get their own context?</summary><div class="ans"><p>Yes — @future, Queueable, each Batch execute(), and Scheduled runs are each a new context with fresh limits and statics.</p></div></details>
+        <details><summary><span class="q">05</span>How long do static variables live?</summary><div class="ans"><p>For the whole execution context; they're discarded when it ends and don't carry across async.</p></div></details>
+        <details><summary><span class="q">06</span>Do statics persist between transactions?</summary><div class="ans"><p>No. Each new context starts with fresh statics.</p></div></details>
+        <details><summary><span class="q">07</span>When are governor limits reset?</summary><div class="ans"><p>At the start of each execution context (Lesson 03).</p></div></details>
+        <details><summary><span class="q">08</span>When is DML committed?</summary><div class="ans"><p>At the end of the execution context, after all synchronous processing succeeds.</p></div></details>
+        <details><summary><span class="q">09</span>What's the difference between "saved" and "committed"?</summary><div class="ans"><p>The record is written mid-order-of-execution but only committed at the end; a later exception rolls it back.</p></div></details>
+        <details><summary><span class="q">10</span>What happens on an unhandled exception?</summary><div class="ans"><p>The entire transaction rolls back — nothing commits — and the context ends.</p></div></details>
+        <details><summary><span class="q">11</span>What is the order of execution?</summary><div class="ans"><p>The fixed sequence a save runs: load, validation, before-save flows, before triggers, validation/dup rules, save, after triggers, workflow, after-save flows, rollups, sharing, commit, post-commit.</p></div></details>
+        <details><summary><span class="q">12</span>Why can triggers fire twice?</summary><div class="ans"><p>A workflow field update (or after-save flow update) re-fires before/after update triggers within the same context.</p></div></details>
+        <details><summary><span class="q">13</span>How do I stop trigger recursion?</summary><div class="ans"><p>A static guard (boolean or set of Ids) checked/set on the first fire, skipping re-entrant fires.</p></div></details>
+        <details><summary><span class="q">14</span>Why can't I do a callout after DML?</summary><div class="ans"><p>The platform won't hold a transaction open across external calls; move the callout to an async context after commit.</p></div></details>
+        <details><summary><span class="q">15</span>What is the Mixed DML error?</summary><div class="ans"><p>Modifying setup objects (e.g., User) and non-setup objects in the same context is disallowed; separate them across contexts.</p></div></details>
+        <details><summary><span class="q">16</span>How do I resolve Mixed DML in tests?</summary><div class="ans"><p>Wrap setup-object DML in <code>System.runAs</code>, or perform it in an async method.</p></div></details>
+        <details><summary><span class="q">17</span>Do before triggers run before validation rules?</summary><div class="ans"><p>Yes — before triggers run, then custom validation rules run (and most system validation re-runs).</p></div></details>
+        <details><summary><span class="q">18</span>When do after triggers run?</summary><div class="ans"><p>After the record is written to the database (uncommitted), before workflow and commit.</p></div></details>
+        <details><summary><span class="q">19</span>Where do @future/Queueable actually run?</summary><div class="ans"><p>In a separate async execution context, after the current transaction commits.</p></div></details>
+        <details><summary><span class="q">20</span>Can I pass a static value into a Queueable?</summary><div class="ans"><p>Not implicitly — statics don't cross the boundary. Pass the data through the constructor.</p></div></details>
+        <details><summary><span class="q">21</span>Does rollback restore governor limits?</summary><div class="ans"><p>No — it reverts DML, not consumed limits.</p></div></details>
+        <details><summary><span class="q">22</span>What is a savepoint?</summary><div class="ans"><p>A marker in the current transaction you can roll back to, allowing partial rollback within the same context.</p></div></details>
+        <details><summary><span class="q">23</span>Is each Batch execute() a separate context?</summary><div class="ans"><p>Yes — start, each execute, and finish are separate contexts, each with fresh limits.</p></div></details>
+        <details><summary><span class="q">24</span>Do chained Queueables share limits?</summary><div class="ans"><p>No — each link is a new context with its own fresh limits and statics.</p></div></details>
+        <details><summary><span class="q">25</span>What are trigger context variables?</summary><div class="ans"><p>Trigger.new/old/newMap/oldMap and flags like isBefore/isAfter/isInsert — available only within a trigger's context.</p></div></details>
+        <details><summary><span class="q">26</span>What's the trigger recursion depth limit?</summary><div class="ans"><p>16 levels of recursive trigger invocation from cascading DML (Lesson 03).</p></div></details>
+        <details><summary><span class="q">27</span>How do I share data across separate transactions?</summary><div class="ans"><p>Use Platform Cache for transient data or custom objects/settings/metadata for durable state — not statics.</p></div></details>
+        <details><summary><span class="q">28</span>What is a Transaction Finalizer?</summary><div class="ans"><p>A hook to run logic after a Queueable completes (success or failure), in a controlled follow-up context.</p></div></details>
+        <details><summary><span class="q">29</span>Does a platform event subscriber share my context?</summary><div class="ans"><p>No — subscribers run in their own (typically async) execution context.</p></div></details>
+        <details><summary><span class="q">30</span>Is trigger order among multiple same-object triggers guaranteed?</summary><div class="ans"><p>No — it's not guaranteed; use one trigger per object with an explicit handler order.</p></div></details>
+        <details><summary><span class="q">31</span>What runs in the post-commit phase?</summary><div class="ans"><p>Email sending, enqueued @future/Queueable jobs, and publish-after-commit platform events.</p></div></details>
+        <details><summary><span class="q">32</span>Why does my async job see stale/empty caches?</summary><div class="ans"><p>It's a new context with fresh statics — the caller's static cache isn't carried over.</p></div></details>
+        <details><summary><span class="q">33</span>Where do roll-up and cross-object formula updates happen?</summary><div class="ans"><p>Late in the order of execution, updating parent (and grandparent) records — which can fire their triggers.</p></div></details>
+        <details><summary><span class="q">34</span>Does a flow-invoked Apex method share the transaction?</summary><div class="ans"><p>Generally yes — an InvocableMethod runs within the surrounding transaction's context.</p></div></details>
+        <details><summary><span class="q">35</span>How do I make async safe to retry?</summary><div class="ans"><p>Design it idempotent — re-running produces the same result without duplicates or double-posting.</p></div></details>
+        <details><summary><span class="q">36</span>What's the safest place to default field values?</summary><div class="ans"><p>Before triggers (or before-save flows) — the record isn't saved yet, so changes need no extra DML.</p></div></details>
+        <details><summary><span class="q">37</span>Where should I create related records?</summary><div class="ans"><p>After triggers — the record has an Id, so you can reference it when inserting children.</p></div></details>
+        <details><summary><span class="q">38</span>Does with/without sharing affect the whole context?</summary><div class="ans"><p>Sharing applies to the code declaring it; design the running-user/sharing context deliberately, including in async.</p></div></details>
+        <details><summary><span class="q">39</span>Can one request's statics leak into another's?</summary><div class="ans"><p>No — separate contexts are isolated; statics never leak across requests.</p></div></details>
+        <details><summary><span class="q">40</span>Is the execution context tied to one org?</summary><div class="ans"><p>Yes — it's OrgID-scoped, reinforcing multi-tenant isolation (Lesson 02).</p></div></details>
+        <details><summary><span class="q">41</span>How do I see context boundaries in logs?</summary><div class="ans"><p>Look for <code>EXECUTION_STARTED/FINISHED</code> (the context) and <code>CODE_UNIT_STARTED/FINISHED</code> (units within it).</p></div></details>
+        <details><summary><span class="q">42</span>How do I know if my trigger re-fired?</summary><div class="ans"><p>Count <code>CODE_UNIT_STARTED</code> entries for that trigger in the log — more than expected means re-entrancy.</p></div></details>
+        <details><summary><span class="q">43</span>Why did "saved" data disappear?</summary><div class="ans"><p>A later step in the context threw, rolling back the whole transaction.</p></div></details>
+        <details><summary><span class="q">44</span>Are governor limits per context or per class?</summary><div class="ans"><p>Per execution context (shared by all code that runs in it), not per class.</p></div></details>
+        <details><summary><span class="q">45</span>Does the context boundary relate to compilation?</summary><div class="ans"><p>Yes — the compiled bytecode (Lesson 04) executes within the context; the runtime governs it there.</p></div></details>
+        <details><summary><span class="q">46</span>What's the best structure for triggers?</summary><div class="ans"><p>One trigger per object delegating to a handler class with explicit ordering and recursion control.</p></div></details>
+        <details><summary><span class="q">47</span>Can I do a callout in a trigger at all?</summary><div class="ans"><p>Only asynchronously (e.g., enqueue a Queueable/@future callout) so it runs in a separate post-commit context.</p></div></details>
+        <details><summary><span class="q">48</span>What single idea captures this lesson?</summary><div class="ans"><p>"Everything runs inside one bounded, atomic context — that boundary scopes limits, state, and commit/rollback."</p></div></details>
+        <details><summary><span class="q">49</span>How does this connect the whole track?</summary><div class="ans"><p>Multi-tenancy (02) is why boundaries matter; limits (03) are metered per context; compiled bytecode (04) runs in a context; and this lesson is that context itself.</p></div></details>
+        <details><summary><span class="q">50</span>What's the one habit to take away?</summary><div class="ans"><p>Before writing or debugging Apex, ask: "which execution context is this in, and what does it share, forbid, and guarantee?"</p></div></details>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 17 ===== -->
+    <section class="phase" id="p17">
+      <div class="phase-head"><span class="phase-num">P17</span>
+        <div><h2>Knowledge Check</h2><div class="sub">20 MCQ · 10 coding · 10 scenario · 5 debugging · 5 architecture. Attempt first — solutions are hidden until you click.</div></div>
+      </div>
+
+      <h3>Part A — 20 Multiple Choice</h3>
+      <div class="faq">
+        <details><summary><span class="q">MCQ 01</span>An execution context is: (a) a single class (b) the bounded lifetime/transaction a unit of Apex runs in (c) an org (d) a debug log</summary><div class="ans"><p><strong>(b).</strong> The transaction boundary that scopes limits, state, and commit/rollback.</p></div></details>
+        <details><summary><span class="q">MCQ 02</span>Governor limits are scoped to: (a) each class (b) each method (c) the execution context (d) the org per day</summary><div class="ans"><p><strong>(c).</strong> They reset at the start of each context.</p></div></details>
+        <details><summary><span class="q">MCQ 03</span>A static variable lives for: (a) forever (b) the execution context (c) one method (d) the object's lifetime</summary><div class="ans"><p><strong>(b).</strong> The whole context, then discarded.</p></div></details>
+        <details><summary><span class="q">MCQ 04</span>DML is committed: (a) immediately (b) at the end of the execution context (c) never automatically (d) per statement</summary><div class="ans"><p><strong>(b).</strong> After all synchronous work succeeds.</p></div></details>
+        <details><summary><span class="q">MCQ 05</span>Async jobs run in: (a) the caller's context (b) a new execution context (c) no context (d) the same transaction</summary><div class="ans"><p><strong>(b).</strong> Fresh limits and fresh statics.</p></div></details>
+        <details><summary><span class="q">MCQ 06</span>An unhandled exception causes: (a) partial commit (b) full transaction rollback (c) a warning (d) a retry</summary><div class="ans"><p><strong>(b).</strong> The whole context reverts.</p></div></details>
+        <details><summary><span class="q">MCQ 07</span>Triggers can fire twice in one save because of: (a) bugs (b) workflow field updates re-firing update triggers (c) caching (d) the API</summary><div class="ans"><p><strong>(b).</strong> Re-entrancy within the same context.</p></div></details>
+        <details><summary><span class="q">MCQ 08</span>A callout after DML in the same context: (a) works fine (b) throws "uncommitted work pending" (c) is faster (d) commits early</summary><div class="ans"><p><strong>(b).</strong> Move it to async after commit.</p></div></details>
+        <details><summary><span class="q">MCQ 09</span>Modifying User and Account in one context causes: (a) nothing (b) MIXED_DML_OPERATION (c) a lock (d) a rollback only</summary><div class="ans"><p><strong>(b).</strong> Separate setup and non-setup DML across contexts.</p></div></details>
+        <details><summary><span class="q">MCQ 10</span>Statics across the async boundary are: (a) shared (b) fresh/empty in the new context (c) doubled (d) read-only</summary><div class="ans"><p><strong>(b).</strong> Nothing is carried; pass state explicitly.</p></div></details>
+        <details><summary><span class="q">MCQ 11</span>Before triggers run: (a) after commit (b) before the record is saved to the DB (c) after workflow (d) last</summary><div class="ans"><p><strong>(b).</strong> Early in the order of execution.</p></div></details>
+        <details><summary><span class="q">MCQ 12</span>Custom validation rules run: (a) before before-triggers (b) after before-triggers (c) after commit (d) never</summary><div class="ans"><p><strong>(b).</strong> After before-triggers, before the save completes.</p></div></details>
+        <details><summary><span class="q">MCQ 13</span>Rollback to a savepoint restores: (a) data and limits (b) data only, not consumed limits (c) limits only (d) nothing</summary><div class="ans"><p><strong>(b).</strong> Consumed governor limits are not refunded.</p></div></details>
+        <details><summary><span class="q">MCQ 14</span>Each Batch execute() chunk is: (a) the same context (b) a separate context with fresh limits (c) unlimited (d) synchronous</summary><div class="ans"><p><strong>(b).</strong> Fresh limits per chunk.</p></div></details>
+        <details><summary><span class="q">MCQ 15</span>The recommended trigger structure is: (a) many triggers per object (b) one trigger per object with a handler (c) no triggers (d) triggers in flows</summary><div class="ans"><p><strong>(b).</strong> Predictable order and central recursion control.</p></div></details>
+        <details><summary><span class="q">MCQ 16</span>Cross-transaction state should use: (a) statics (b) Platform Cache or records (c) local variables (d) Trigger.new</summary><div class="ans"><p><strong>(b).</strong> Statics don't survive the context.</p></div></details>
+        <details><summary><span class="q">MCQ 17</span>Post-commit work includes: (a) before triggers (b) email, async jobs, publish-after-commit events (c) validation (d) loading records</summary><div class="ans"><p><strong>(b).</strong> Runs after the transaction commits.</p></div></details>
+        <details><summary><span class="q">MCQ 18</span>Trigger order among multiple same-object triggers is: (a) guaranteed alphabetical (b) not guaranteed (c) by created date (d) reverse order</summary><div class="ans"><p><strong>(b).</strong> Use one trigger per object to control it.</p></div></details>
+        <details><summary><span class="q">MCQ 19</span>Async logic should be: (a) stateful across runs (b) idempotent (c) synchronous (d) uncommitted</summary><div class="ans"><p><strong>(b).</strong> Safe to retry without double-processing.</p></div></details>
+        <details><summary><span class="q">MCQ 20</span>The execution context ties together: (a) only triggers (b) multi-tenancy, limits, and compilation (c) only async (d) nothing</summary><div class="ans"><p><strong>(b).</strong> It's the frame the whole track lives in.</p></div></details>
+      </div>
+
+      <h3>Part B — 10 Coding Questions</h3>
+      <div class="faq">
+        <details><summary><span class="q">CODE 01</span>Write a static recursion guard for a trigger handler.</summary><div class="ans"><p><code>private static Boolean hasRun = false;</code> then <code>if (hasRun) return; hasRun = true;</code> at the handler's start.</p></div></details>
+        <details><summary><span class="q">CODE 02</span>Cache config once per transaction.</summary><div class="ans"><p>Use a static field: query into it only when null (<code>if (cache == null) cache = [SELECT ...];</code>), then reuse across the context.</p></div></details>
+        <details><summary><span class="q">CODE 03</span>Do a callout triggered by a record save, correctly.</summary><div class="ans"><p>Enqueue a Queueable implementing <code>Database.AllowsCallouts</code> (or @future(callout=true)); it runs post-commit in a new context.</p></div></details>
+        <details><summary><span class="q">CODE 04</span>Pass state into a Queueable.</summary><div class="ans"><p>Store it in instance fields via the constructor (<code>new Worker(ids)</code>); statics won't carry across the boundary.</p></div></details>
+        <details><summary><span class="q">CODE 05</span>Resolve Mixed DML when creating a User and an Account.</summary><div class="ans"><p>Insert the User in an @future method (or wrap in System.runAs in tests) so it's a separate context from the Account DML.</p></div></details>
+        <details><summary><span class="q">CODE 06</span>Use a savepoint to partially roll back.</summary><div class="ans"><p><code>Savepoint sp = Database.setSavepoint();</code> then on error <code>Database.rollback(sp);</code> — the context continues.</p></div></details>
+        <details><summary><span class="q">CODE 07</span>Detect the before-update phase in a trigger.</summary><div class="ans"><p><code>if (Trigger.isBefore &amp;&amp; Trigger.isUpdate) { ... }</code> using context variables.</p></div></details>
+        <details><summary><span class="q">CODE 08</span>Compare new vs old values in an update trigger.</summary><div class="ans"><p>Loop <code>Trigger.new</code> and read <code>Trigger.oldMap.get(rec.Id)</code> to compare prior values.</p></div></details>
+        <details><summary><span class="q">CODE 09</span>Handle a Queueable's failure reliably.</summary><div class="ans"><p>Attach a Transaction Finalizer to run follow-up logic on success/failure in a controlled context.</p></div></details>
+        <details><summary><span class="q">CODE 10</span>Store data that must survive across transactions.</summary><div class="ans"><p>Write it to Platform Cache (transient) or a custom object/Custom Setting (durable) — not a static.</p></div></details>
+      </div>
+
+      <h3>Part C — 10 Scenario Questions</h3>
+      <div class="faq">
+        <details><summary><span class="q">SCEN 01</span>A rollup double-counts after a workflow was added. Cause &amp; fix?</summary><div class="ans"><p>Workflow field update re-fired the update trigger in the same context; add a static recursion guard.</p></div></details>
+        <details><summary><span class="q">SCEN 02</span>A save-path callout throws "uncommitted work pending." Fix?</summary><div class="ans"><p>Move the callout to an async context (Queueable/@future callout) that runs after commit.</p></div></details>
+        <details><summary><span class="q">SCEN 03</span>Onboarding hits MIXED_DML_OPERATION. Approach?</summary><div class="ans"><p>Separate User (setup) and Account (non-setup) DML across contexts — async or System.runAs.</p></div></details>
+        <details><summary><span class="q">SCEN 04</span>An async job ignores the caller's cached statics. Why &amp; fix?</summary><div class="ans"><p>New context = fresh statics; pass the data in or re-load it inside the job.</p></div></details>
+        <details><summary><span class="q">SCEN 05</span>"Saved" data disappeared after an error later in the save. Why?</summary><div class="ans"><p>The whole transaction rolled back; the record wasn't committed until the context's end.</p></div></details>
+        <details><summary><span class="q">SCEN 06</span>Two triggers on one object behave unpredictably. Fix?</summary><div class="ans"><p>Order among same-object triggers isn't guaranteed; consolidate into one trigger + handler with explicit order.</p></div></details>
+        <details><summary><span class="q">SCEN 07</span>You need data shared across a Batch's chunks. How?</summary><div class="ans"><p>Chunks are separate contexts; carry state via the Batch class's instance fields (stateful Batch) or a persistent store.</p></div></details>
+        <details><summary><span class="q">SCEN 08</span>A chained Queueable unexpectedly hit a limit. Why?</summary><div class="ans"><p>Each link is a new context with fresh limits; the chain didn't "accumulate," but each job must stay within its own budget and chaining is bounded.</p></div></details>
+        <details><summary><span class="q">SCEN 09</span>You must guarantee an all-or-nothing multi-step update. Design?</summary><div class="ans"><p>Rely on the context's atomicity; use a savepoint if you need controlled partial rollback within it, and let unhandled errors revert everything.</p></div></details>
+        <details><summary><span class="q">SCEN 10</span>An integration must post to an API exactly once per order. Design?</summary><div class="ans"><p>Async, post-commit, idempotent (track a "notified" flag/External Id) so retries don't double-post.</p></div></details>
+      </div>
+
+      <h3>Part D — 5 Debugging Questions</h3>
+      <div class="faq">
+        <details><summary><span class="q">DEBUG 01</span>Your trigger's logic ran twice. How do you confirm and fix?</summary><div class="ans"><p>Count <code>CODE_UNIT_STARTED</code> for the trigger in the debug log; if it appears twice (workflow re-fire), add a static guard.</p></div></details>
+        <details><summary><span class="q">DEBUG 02</span>You see two separate EXECUTION_STARTED blocks for one action. Meaning?</summary><div class="ans"><p>Two contexts — likely the synchronous save plus a post-commit async job (each with its own limits/statics).</p></div></details>
+        <details><summary><span class="q">DEBUG 03</span>"You have uncommitted work pending" appears. Diagnose.</summary><div class="ans"><p>A callout followed DML in the same context; relocate the callout to an async post-commit context.</p></div></details>
+        <details><summary><span class="q">DEBUG 04</span>MIXED_DML_OPERATION in a test. Quick fix?</summary><div class="ans"><p>Wrap the setup-object DML (e.g., User) in <code>System.runAs(...)</code> to isolate it.</p></div></details>
+        <details><summary><span class="q">DEBUG 05</span>Limits exhausted even though you rolled back. Why?</summary><div class="ans"><p>Rollback reverts data, not consumed limits; the SOQL/DML/CPU already counted against the context.</p></div></details>
+      </div>
+
+      <h3>Part E — 5 Architecture Questions</h3>
+      <div class="faq">
+        <details><summary><span class="q">ARCH 01</span>How does the execution context unify the platform for you as an architect?</summary><div class="ans"><p>It's the metered, isolated unit of multi-tenancy: limits reset per context, compiled bytecode runs in it, and it's the atomic transaction. Designing bounded, atomic, idempotent contexts (sync lean, heavy work async) is the core of scalable architecture.</p></div></details>
+        <details><summary><span class="q">ARCH 02</span>Design a trigger strategy for a large org.</summary><div class="ans"><p>One trigger per object delegating to a handler framework with explicit ordering and centralized recursion control, keeping the synchronous context lean and pushing heavy/external work async.</p></div></details>
+        <details><summary><span class="q">ARCH 03</span>How do you manage state that must outlive a transaction?</summary><div class="ans"><p>Never via statics — use Platform Cache for transient cross-request data and custom objects/settings/metadata for durable state.</p></div></details>
+        <details><summary><span class="q">ARCH 04</span>Design reliable, safe asynchronous processing.</summary><div class="ans"><p>Each async job is its own context: pass state explicitly, make it idempotent, bound chaining, use Transaction Finalizers for outcomes, and don't assume rollback reclaims limits.</p></div></details>
+        <details><summary><span class="q">ARCH 05</span>What integrity/security guarantees does the context give, and what must you add?</summary><div class="ans"><p>Gives atomicity (integrity), the mixed-DML privilege boundary, and request/tenant isolation. You must still add CRUD/FLS/sharing enforcement in Apex and verify behavior with tests.</p></div></details>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 18 ===== -->
+    <section class="phase" id="p18">
+      <div class="phase-head"><span class="phase-num">P18</span>
+        <div><h2>Progressive Hands-On Exercises</h2><div class="sub">Do these in a Developer/Scratch org. Each makes the context boundary tangible.</div></div>
+      </div>
+
+      <h4>Level 1 — See a context in the log</h4>
+      <ol>
+        <li>Turn on debug logs, save a record that has a trigger, and find the <code class="inline">EXECUTION_STARTED</code>/<code class="inline">EXECUTION_FINISHED</code> markers — that's one context.</li>
+        <li>Note the single <code class="inline">LIMIT_USAGE_FOR_NS</code> block covering everything in it.</li>
+      </ol>
+
+      <h4>Level 2 — Prove statics reset</h4>
+      <ol>
+        <li>In Anonymous Apex, set a static variable and print it; run again and confirm it starts fresh each time (each run is a new context).</li>
+        <li>Add a static counter incremented in a trigger and confirm it doesn't carry between two separate saves.</li>
+      </ol>
+
+      <h4>Level 3 — Trigger the re-entrancy bug (then fix it)</h4>
+      <ol>
+        <li>Create a workflow field update on an object with an after-update trigger that logs. Save a record and observe the trigger firing twice in one context (two <code class="inline">CODE_UNIT_STARTED</code> entries).</li>
+        <li>Add a static recursion guard and confirm it now runs once.</li>
+      </ol>
+
+      <h4>Level 4 — Hit and fix the callout/DML and Mixed DML rules</h4>
+      <ol>
+        <li>Write code that does an update then an HTTP callout; observe "uncommitted work pending." Move the callout into a Queueable and confirm it works.</li>
+        <li>Try to insert a User and update an Account together; observe MIXED_DML_OPERATION, then separate them (async or runAs).</li>
+      </ol>
+
+      <h4>Level 5 — Cross the async boundary deliberately</h4>
+      <ol>
+        <li>Populate a static cache synchronously, enqueue a Queueable, and confirm the cache is empty inside it. Then pass the data via the constructor and confirm it's available.</li>
+        <li>Inspect the log: verify the Queueable is a <em>separate</em> <code class="inline">EXECUTION_STARTED</code> block with its own limit usage.</li>
+      </ol>
+
+      <div class="call arch">
+        <div class="ct">✓ Goal of the ladder</div>
+        <p>By Level 5 you've seen a context in the log, proven statics reset, reproduced and fixed re-entrancy, hit the transaction rules (callout/DML, mixed DML), and crossed the async boundary — the complete practical loop of execution-context mastery.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 19 ===== -->
+    <section class="phase" id="p19">
+      <div class="phase-head"><span class="phase-num">P19</span>
+        <div><h2>Revision Notes / Cheat Sheet</h2><div class="sub">The whole lesson, compressed for the night before an interview.</div></div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <h4>The core fact</h4>
+          <p>An execution context is one <strong>bounded transaction</strong>: it starts at an entry point, runs synchronous code, and commits or rolls back atomically. Limits, statics, and commit are all scoped to it.</p>
+        </div>
+        <div class="card">
+          <h4>Entry points</h4>
+          <p>Save/DML · anonymous Apex · LWC/Aura method · VF action · API · inbound email · flow-invoked Apex · async (@future, Queueable, each Batch execute, Scheduled).</p>
+        </div>
+        <div class="card">
+          <h4>Statics</h4>
+          <p>Live for the <strong>whole context</strong>, reset at its end, <strong>don't cross async</strong>. Use for recursion guards &amp; per-transaction caches — never durable state.</p>
+        </div>
+        <div class="card">
+          <h4>Limits &amp; rollback</h4>
+          <p>Limits reset per context (Lesson 03). Rollback reverts <strong>data, not consumed limits</strong>. Unhandled exception → full rollback (fail closed).</p>
+        </div>
+        <div class="card">
+          <h4>Order of execution</h4>
+          <p>load → before-save flow → before trigger → validation/dup → save → after trigger → workflow (re-fires triggers!) → after-save flow → rollups → sharing → <strong>commit</strong> → post-commit.</p>
+        </div>
+        <div class="card">
+          <h4>The transaction rules</h4>
+          <p>No callout after DML ("uncommitted work pending"). No setup + non-setup DML together (Mixed DML). Separate both across contexts (async / runAs).</p>
+        </div>
+        <div class="card">
+          <h4>Async = new context</h4>
+          <p>Fresh limits, fresh statics, own transaction. <strong>Pass state in</strong>; make it <strong>idempotent</strong>; use Finalizers; bound chaining.</p>
+        </div>
+        <div class="card">
+          <h4>Design patterns</h4>
+          <p>One trigger per object + handler with recursion control; Platform Cache/records for cross-transaction state; savepoints for controlled partial rollback.</p>
+        </div>
+      </div>
+
+      <div class="call why">
+        <div class="ct">◆ One-line memory hook</div>
+        <p><strong>"One bounded, atomic context: limits reset, statics live-then-die, data commits at the end — and async is a brand-new context."</strong> From that, re-derive re-entrancy, callouts, mixed DML, and async state.</p>
+      </div>
+
+      <div class="chips">
+        <span class="chip"><b>Context</b> = transaction</span>
+        <span class="chip"><b>Statics</b> per context</span>
+        <span class="chip"><b>Commit</b> at the end</span>
+        <span class="chip"><b>Rollback</b> ≠ limit refund</span>
+        <span class="chip"><b>Workflow</b> re-fires triggers</span>
+        <span class="chip"><b>No callout</b> after DML</span>
+        <span class="chip"><b>Mixed DML</b> = separate</span>
+        <span class="chip"><b>Async</b> = new context</span>
+        <span class="chip"><b>Idempotent</b> async</span>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 20 ===== -->
+    <section class="phase" id="p20">
+      <div class="phase-head"><span class="phase-num">P20</span>
+        <div><h2>Connections — How the Whole Track Fits</h2><div class="sub">This is the capstone lesson; here's the single picture the five topics form.</div></div>
+      </div>
+
+      <p>The five topics are not five separate subjects — they're one system viewed from five angles. The execution context is the hub they all connect to.</p>
+
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">the-whole-track.map</span></div><code>          ┌───────────────────────────────────────────────┐
+          │      02 · MULTI-TENANT ARCHITECTURE           │
+          │   (why boundaries & fairness must exist)      │
+          └───────────────────────┬───────────────────────┘
+                                  │ demands metering + isolation
+                                  ▼
+   01 · WHAT IS APEX ─────► 05 · EXECUTION CONTEXT ◄───── 03 · GOVERNOR LIMITS
+   (the code you run)       (the bounded transaction        (metered PER
+                            everything runs inside)          context)
+                                  ▲
+                                  │ runs the compiled bytecode
+                                  │
+          ┌───────────────────────┴───────────────────────┐
+          │        04 · APEX COMPILATION                  │
+          │  (source → bytecode → stored as metadata)     │
+          └───────────────────────────────────────────────┘</code></pre>
+
+      <div class="tbl"><table>
+        <thead><tr><th>Topic</th><th>Its role, and how it meets the execution context</th></tr></thead>
+        <tbody>
+          <tr><td><strong>01 · What is Apex</strong></td><td>The proprietary, governed language. Every line ultimately runs inside an execution context.</td></tr>
+          <tr><td><strong>02 · Multi-tenant Architecture</strong></td><td>The reason boundaries, fairness, and metering exist at all — the context is how the platform isolates and budgets one tenant's unit of work.</td></tr>
+          <tr><td><strong>03 · Governor Limits</strong></td><td>The budget, counted and reset <em>per execution context</em>; async contexts get fresh budgets.</td></tr>
+          <tr><td><strong>04 · Apex Compilation</strong></td><td>Produces the bytecode that <em>executes within</em> the context; API-version pinning governs how it behaves there.</td></tr>
+          <tr><td><strong>05 · Execution Context</strong></td><td>The hub: the bounded, atomic transaction where limits are metered, static state lives, and compiled code runs.</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="call arch">
+        <div class="ct">✓ The one sentence that holds it all</div>
+        <p>Because Salesforce is <strong>multi-tenant</strong> (02), it runs your <strong>Apex</strong> (01) — <strong>compiled to metadata</strong> (04) — inside a bounded, atomic <strong>execution context</strong> (05) whose resources are capped by <strong>governor limits</strong> (03). That is the entire foundation, in one breath.</p>
+      </div>
+    </section>
+
+    <!-- ===== CAPSTONE ===== -->
+    <section class="phase" id="capstone">
+      <div class="phase-head"><span class="phase-num">★</span>
+        <div><h2>Track Capstone</h2><div class="sub">The final lesson — and the whole foundation — locked in.</div></div>
+      </div>
+
+      <h4>1 · One-paragraph summary</h4>
+      <p>An execution context is the bounded lifetime within which a unit of Apex runs — one transaction, opened by an entry point (a record save, an API call, a Lightning method, an async job) and closed when all synchronous code completes. It is the single boundary to which the platform's most important behaviors are scoped: governor limits are counted and reset per context, static variables hold shared state for the context and are discarded when it ends, the record-save order of execution plays out within it, and the whole thing is atomic — committing all DML together at the end or rolling everything back on an unhandled error. Asynchronous work opens brand-new contexts with fresh limits and fresh statics, which is how you exceed a single budget safely and why state must be passed across the boundary explicitly. Master the execution context and the rest of the track resolves into one coherent system: multi-tenancy is why bounded, metered units are necessary; governor limits are that metering; compilation produces the bytecode that runs inside the context.</p>
+
+      <h4>2 · The five things you must never forget</h4>
+      <ol>
+        <li>The execution context <strong>is the transaction boundary</strong> — limits, statics, and commit/rollback are all scoped to it.</li>
+        <li><strong>Statics live for the context and die with it</strong>, and never cross the async boundary.</li>
+        <li><strong>DML commits at the end</strong>; an unhandled exception rolls the whole context back (and rollback doesn't refund limits).</li>
+        <li>The <strong>order of execution</strong> is fixed, and workflow field updates <strong>re-fire triggers</strong> within the same context.</li>
+        <li><strong>Async is a new context</strong> — fresh limits/statics, its own transaction; pass state in and make it idempotent.</li>
+      </ol>
+
+      <h4>3 · Self-test (no peeking)</h4>
+      <p>Can you (a) define an execution context and list several entry points, (b) explain the static-variable lifetime and why async doesn't share it, (c) recite the order of execution and where commit happens, (d) explain the callout-after-DML and mixed-DML rules, and (e) draw how all five topics connect through the context? If yes, you've completed the foundation.</p>
+
+      <h4>4 · Mental model to carry forward</h4>
+      <p><strong>"One shift at a shared workshop: badge in with a fixed allowance, do the work in a set order, badge out to a tally, a clean bench, and an all-or-nothing result — and async is simply a separate shift."</strong></p>
+
+      <h4>5 · How this changes how you code</h4>
+      <p>You now instinctively ask which context you're in, guard recursion with statics, keep the synchronous save lean and push external/heavy work to idempotent async, respect the transaction rules for callouts and setup-object DML, and reach for Platform Cache or records (never statics) when state must outlive a transaction.</p>
+
+      <h4>6 · Architect-level takeaway</h4>
+      <p>Make the execution context your unit of design: bounded, atomic, and idempotent. Standardize a one-trigger-per-object framework with recursion control, map the order of execution before placing automation, separate real-time from post-commit concerns, and design async as independent, replay-safe units. Everything scalable on the platform is built this way.</p>
+
+      <h4>7 · Common interview trap to avoid</h4>
+      <p>Don't claim statics persist across transactions or that async shares the caller's state or limits. State clearly that statics and limits are per-context and that async opens a fresh one. That single distinction reliably separates strong candidates from the rest.</p>
+
+      <h4>8 · One-sentence essence</h4>
+      <p><em>The execution context is the bounded, atomic transaction that everything else in Apex is measured, remembered, and committed within — the hub that turns five topics into one system.</em></p>
+
+      <h4>9 · Where to go from here</h4>
+      <ol>
+        <li><strong>Asynchronous Apex in depth</strong> — Batch, Queueable, Scheduled, Future, Finalizers, and chaining patterns.</li>
+        <li><strong>Trigger frameworks &amp; Enterprise patterns</strong> — handler patterns, separation of concerns, the domain/service/selector layers.</li>
+        <li><strong>Apex testing</strong> — test setup, mocking, System.runAs, and achieving meaningful (not just 75%) coverage.</li>
+        <li><strong>Integration patterns</strong> — callouts, Platform Events, and designing across execution contexts and systems.</li>
+      </ol>
+
+      <hr class="soft">
+      <p style="text-align:center;">You've completed the five-topic Apex Architect foundation:</p>
+      <p style="text-align:center;"><span class="chips" style="justify-content:center;"><span class="chip"><b>01</b> What is Apex</span> <span class="chip"><b>02</b> Multi-tenant Architecture</span> <span class="chip"><b>03</b> Governor Limits</span> <span class="chip"><b>04</b> Apex Compilation</span> <span class="chip"><b>05</b> Execution Context</span></span></p>
+      <p style="text-align:center;"><span class="next-pill">★ &nbsp;Apex Architect foundation &nbsp;<b>complete</b></span></p>
+    </section>
+
+  </main>
+</div>
+</div>
+
+<button class="totop" id="totop" aria-label="Back to top">↑</button>
+
+<footer class="footer">
+  <div class="wrap">
+    <span>APEX · ARCHITECT TRACK — Lesson 05: Apex Execution Context</span>
+    <span>20 phases complete · foundation track complete ★</span>
+  </div>
+</footer>
+
+<script>
+  var bar = document.getElementById('progress');
+  var toTop = document.getElementById('totop');
+  function onScroll(){
+    var h = document.documentElement;
+    var scrolled = h.scrollTop / (h.scrollHeight - h.clientHeight);
+    bar.style.width = (scrolled*100) + '%';
+    if (h.scrollTop > 600) toTop.classList.add('show'); else toTop.classList.remove('show');
+  }
+  document.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+  toTop.addEventListener('click', function(){ window.scrollTo({top:0,behavior:'smooth'}); });
+
+  var links = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+  var map = {};
+  links.forEach(function(l){ var id = l.getAttribute('href').slice(1); map[id]=l; });
+  var sections = Array.prototype.slice.call(document.querySelectorAll('.phase'));
+  if ('IntersectionObserver' in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if (e.isIntersecting){
+          links.forEach(function(l){ l.classList.remove('active'); });
+          var active = map[e.target.id];
+          if (active) active.classList.add('active');
+        }
+      });
+    }, {rootMargin:'-20% 0px -70% 0px', threshold:0});
+    sections.forEach(function(s){ io.observe(s); });
+  }
+</script>
+</body>
+</html>

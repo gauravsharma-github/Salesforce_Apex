@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apex · Architect Track — Lesson 04: Apex Compilation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0E1A2B;
+    --ink-soft:#24364a;
+    --muted:#5B6B7C;
+    --muted-2:#8696a6;
+    --paper:#F4F6F9;
+    --surface:#FFFFFF;
+    --line:#DCE3EC;
+    --line-soft:#E9EEF4;
+    --accent:#1E5BFF;        /* electric runtime blue */
+    --accent-deep:#1442C9;
+    --accent-wash:#E9F0FF;
+    --amber:#E8821A;         /* governor / limits */
+    --amber-wash:#FDF1E2;
+    --green:#1F9D6B;         /* best practice */
+    --green-wash:#E7F6EF;
+    --red:#D7443E;           /* traps / errors */
+    --red-wash:#FBEBEA;
+    --code-bg:#0D1B2A;
+    --code-bar:#16263a;
+    --code-text:#D6E2F2;
+    --radius:14px;
+    --radius-sm:9px;
+    --maxw:1180px;
+    --shadow:0 1px 2px rgba(14,26,43,.04), 0 8px 28px rgba(14,26,43,.06);
+  }
+
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    font-size:16.5px;
+    line-height:1.68;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+  }
+
+  #progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--accent),var(--amber));z-index:200;transition:width .08s linear;}
+
+  a{color:var(--accent-deep);text-decoration:none;}
+  a:hover{text-decoration:underline;}
+
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 22px;}
+
+  /* HERO */
+  .hero{
+    position:relative;overflow:hidden;
+    background:
+      radial-gradient(900px 400px at 88% -10%, rgba(30,91,255,.16), transparent 60%),
+      radial-gradient(700px 360px at 6% 110%, rgba(232,130,26,.12), transparent 60%),
+      linear-gradient(160deg,#0B1626 0%, #0E1A2B 55%, #112236 100%);
+    color:#EAF1FB;
+    border-bottom:1px solid #0a1422;
+  }
+  .hero .wrap{padding-top:30px;padding-bottom:46px;}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;font-family:'JetBrains Mono',monospace;font-size:12.5px;letter-spacing:.04em;color:#9fb4cf;}
+  .brand{display:flex;align-items:center;gap:11px;}
+  .brand .dot{width:11px;height:11px;border-radius:3px;background:var(--accent);box-shadow:0 0 0 4px rgba(30,91,255,.18);}
+  .track{color:#7e95b3;}
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:9px;margin:34px 0 14px;
+    font-family:'JetBrains Mono',monospace;font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;color:#7fd0ff;
+  }
+  .eyebrow .tag{background:rgba(30,91,255,.18);border:1px solid rgba(127,208,255,.35);padding:3px 9px;border-radius:999px;color:#bfe2ff;}
+  h1.title{
+    font-family:'Space Grotesk',sans-serif;font-weight:600;
+    font-size:clamp(2.5rem,6.4vw,4.5rem);line-height:1.02;letter-spacing:-.02em;margin:0;color:#fff;
+  }
+  h1.title .b{color:var(--accent);}
+  .thesis{font-size:clamp(1.05rem,2.3vw,1.32rem);max-width:62ch;margin:20px 0 0;color:#c6d6ea;line-height:1.55;}
+  .thesis b{color:#fff;font-weight:600;}
+  .hero-meta{display:flex;gap:26px;flex-wrap:wrap;margin-top:30px;}
+  .hm{display:flex;flex-direction:column;gap:2px;}
+  .hm .k{font-family:'JetBrains Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#7e95b3;}
+  .hm .v{font-family:'Space Grotesk',sans-serif;font-weight:500;font-size:1.05rem;color:#eaf1fb;}
+  .hero-rule{height:1px;background:linear-gradient(90deg,rgba(127,208,255,.4),transparent);margin:30px 0 0;}
+
+  /* LAYOUT */
+  .layout{display:grid;grid-template-columns:262px minmax(0,1fr);gap:46px;align-items:start;}
+  .main{min-width:0;padding:48px 0 90px;}
+
+  .toc{position:sticky;top:18px;align-self:start;padding:46px 0 40px;}
+  .toc-inner{border:1px solid var(--line);background:var(--surface);border-radius:var(--radius);padding:16px 14px;box-shadow:var(--shadow);max-height:calc(100vh - 44px);overflow:auto;}
+  .toc h4{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-2);margin:6px 8px 12px;}
+  .toc a{display:flex;gap:10px;align-items:baseline;padding:6px 8px;border-radius:7px;color:var(--ink-soft);font-size:13.4px;line-height:1.35;}
+  .toc a .num{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted-2);min-width:26px;}
+  .toc a:hover{background:var(--accent-wash);text-decoration:none;color:var(--accent-deep);}
+  .toc a.active{background:var(--accent-wash);color:var(--accent-deep);font-weight:600;}
+  .toc a.active .num{color:var(--accent);}
+
+  .mobile-toc{display:none;}
+
+  /* SECTIONS */
+  .phase{scroll-margin-top:20px;padding:14px 0 8px;border-top:1px solid var(--line);margin-top:40px;}
+  .phase:first-of-type{border-top:0;margin-top:0;}
+  .phase-head{display:flex;gap:18px;align-items:flex-start;margin-bottom:6px;}
+  .phase-num{
+    font-family:'JetBrains Mono',monospace;font-weight:700;font-size:13px;letter-spacing:.04em;
+    color:var(--accent);background:var(--accent-wash);border:1px solid #cfe0ff;
+    padding:7px 10px;border-radius:8px;white-space:nowrap;margin-top:6px;
+  }
+  .phase h2{
+    font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:clamp(1.5rem,3.4vw,2.15rem);
+    line-height:1.12;letter-spacing:-.01em;margin:0;color:var(--ink);
+  }
+  .phase .sub{color:var(--muted);font-size:14.5px;margin-top:5px;}
+
+  .main h3{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:1.28rem;letter-spacing:-.01em;color:var(--ink);margin:30px 0 10px;}
+  .main h4{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:1.06rem;color:var(--ink-soft);margin:22px 0 8px;}
+  .main p{margin:13px 0;color:var(--ink-soft);}
+  .main ul,.main ol{margin:12px 0;padding-left:22px;color:var(--ink-soft);}
+  .main li{margin:7px 0;}
+  .main li::marker{color:var(--accent);}
+  strong{color:var(--ink);font-weight:600;}
+  .lead{font-size:1.06rem;color:var(--ink-soft);}
+
+  pre{margin:18px 0;background:var(--code-bg);border-radius:var(--radius-sm);overflow:auto;border:1px solid #0a1422;}
+  pre .bar{display:flex;align-items:center;gap:7px;padding:9px 14px;background:var(--code-bar);border-bottom:1px solid #0a1422;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#7f97b6;letter-spacing:.04em;}
+  pre .bar .d{width:10px;height:10px;border-radius:50%;background:#33485f;}
+  pre .bar .d.r{background:#e06c63;}pre .bar .d.y{background:#e0b34f;}pre .bar .d.g{background:#5fb37e;}
+  pre .bar .fn{margin-left:6px;}
+  pre code{display:block;padding:15px 16px;font-family:'JetBrains Mono',monospace;font-size:13.3px;line-height:1.62;color:var(--code-text);white-space:pre;}
+  pre.ascii code{color:#bcd2ea;font-size:12.8px;line-height:1.5;}
+  .kw{color:#7fb3ff;}
+  .ty{color:#6fd6c4;}
+  .st{color:#e6c08a;}
+  .cm{color:#5f7790;font-style:italic;}
+  .nm{color:#e58fb0;}
+  .fn2{color:#c9a8ff;}
+
+  code.inline{font-family:'JetBrains Mono',monospace;font-size:.86em;background:#eef2f8;border:1px solid var(--line-soft);border-radius:5px;padding:.08em .42em;color:#1a2c42;}
+
+  .call{border:1px solid var(--line);border-left-width:4px;border-radius:var(--radius-sm);padding:14px 17px;margin:18px 0;background:var(--surface);box-shadow:var(--shadow);}
+  .call .ct{display:flex;align-items:center;gap:9px;font-family:'JetBrains Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;margin-bottom:6px;}
+  .call p:first-of-type{margin-top:0;}
+  .call p:last-child{margin-bottom:0;}
+  .call.why{border-left-color:var(--accent);background:linear-gradient(180deg,var(--accent-wash),#fff 70%);} .call.why .ct{color:var(--accent-deep);}
+  .call.gov{border-left-color:var(--amber);background:linear-gradient(180deg,var(--amber-wash),#fff 70%);} .call.gov .ct{color:#b8650f;}
+  .call.arch{border-left-color:var(--green);background:linear-gradient(180deg,var(--green-wash),#fff 70%);} .call.arch .ct{color:#157a51;}
+  .call.trap{border-left-color:var(--red);background:linear-gradient(180deg,var(--red-wash),#fff 70%);} .call.trap .ct{color:#b62f29;}
+  .call.note{border-left-color:var(--muted-2);} .call.note .ct{color:var(--muted);}
+
+  .tbl{overflow:auto;margin:18px 0;border:1px solid var(--line);border-radius:var(--radius-sm);box-shadow:var(--shadow);}
+  table{border-collapse:collapse;width:100%;font-size:14px;background:var(--surface);}
+  th,td{text-align:left;padding:10px 13px;border-bottom:1px solid var(--line-soft);vertical-align:top;}
+  th{background:#f0f4f9;font-family:'Space Grotesk',sans-serif;font-weight:600;color:var(--ink);font-size:13px;letter-spacing:.01em;}
+  tbody tr:last-child td{border-bottom:0;}
+  tbody tr:hover{background:#f7faff;}
+  td code{font-family:'JetBrains Mono',monospace;font-size:12.5px;}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;}
+  .chip{font-family:'JetBrains Mono',monospace;font-size:12px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 11px;color:var(--ink-soft);}
+  .chip b{color:var(--accent-deep);}
+
+  details{border:1px solid var(--line);border-radius:var(--radius-sm);margin:11px 0;background:var(--surface);overflow:hidden;}
+  details[open]{box-shadow:var(--shadow);}
+  summary{cursor:pointer;padding:12px 15px;font-weight:600;color:var(--ink);list-style:none;display:flex;gap:11px;align-items:flex-start;}
+  summary::-webkit-details-marker{display:none;}
+  summary .q{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent);background:var(--accent-wash);border-radius:6px;padding:2px 8px;white-space:nowrap;margin-top:1px;}
+  summary:hover{background:#f7faff;}
+  .ans{padding:2px 16px 15px 16px;border-top:1px solid var(--line-soft);color:var(--ink-soft);font-size:14.6px;}
+  .ans p:first-child{margin-top:11px;}
+
+  .faq details summary{font-weight:500;font-size:14.7px;}
+
+  .mlist{counter-reset:m;list-style:none;padding:0;margin:14px 0;}
+  .mlist li{counter-increment:m;position:relative;padding:9px 12px 9px 46px;border:1px solid var(--line-soft);border-radius:8px;margin:8px 0;background:var(--surface);font-size:14.4px;}
+  .mlist li::before{content:counter(m);position:absolute;left:10px;top:9px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:#fff;background:var(--accent);width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;}
+  .mlist.amber li::before{background:var(--amber);}
+  .mlist.red li::before{background:var(--red);}
+  .mlist .fix{color:var(--green);font-weight:600;}
+
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:14px 0;font-size:14.5px;}
+  .kv dt{font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--accent-deep);font-weight:500;}
+  .kv dd{margin:0;color:var(--ink-soft);}
+
+  hr.soft{border:0;border-top:1px solid var(--line);margin:34px 0;}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0;}
+  .card{border:1px solid var(--line);border-radius:var(--radius-sm);padding:16px 18px;background:var(--surface);box-shadow:var(--shadow);}
+  .card h4{margin-top:0;}
+  .next-pill{display:inline-flex;align-items:center;gap:9px;background:var(--ink);color:#fff;border-radius:999px;padding:10px 18px;font-family:'JetBrains Mono',monospace;font-size:13px;letter-spacing:.03em;margin-top:6px;}
+  .next-pill b{color:#7fd0ff;}
+
+  .footer{border-top:1px solid var(--line);background:#0E1A2B;color:#9fb4cf;}
+  .footer .wrap{padding:26px 22px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;font-family:'JetBrains Mono',monospace;font-size:12px;}
+
+  .totop{position:fixed;right:18px;bottom:18px;z-index:150;background:var(--ink);color:#fff;border:none;width:44px;height:44px;border-radius:12px;cursor:pointer;font-size:18px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .2s;}
+  .totop.show{opacity:1;pointer-events:auto;}
+
+  @media (max-width:1024px){
+    .layout{grid-template-columns:1fr;gap:0;}
+    .toc{display:none;}
+    .mobile-toc{display:block;margin:22px 0 0;}
+    .mobile-toc details{border-radius:var(--radius-sm);}
+    .mobile-toc summary{font-family:'JetBrains Mono',monospace;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-deep);}
+    .mobile-toc .toc-links{padding:4px 8px 12px;display:grid;grid-template-columns:1fr 1fr;gap:2px;}
+    .mobile-toc .toc-links a{display:flex;gap:8px;padding:7px 8px;border-radius:7px;font-size:13px;color:var(--ink-soft);}
+    .mobile-toc .toc-links a .num{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--muted-2);}
+    .main{padding:30px 0 70px;}
+    .grid2,.mobile-toc .toc-links{grid-template-columns:1fr;}
+  }
+  @media (max-width:560px){
+    body{font-size:16px;}
+    .phase-head{gap:12px;}
+    .hero-meta{gap:18px;}
+    .mobile-toc .toc-links{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div id="progress"></div>
+
+<!-- ============ HERO ============ -->
+<header class="hero">
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand"><span class="dot"></span><span>APEX&nbsp;&middot;&nbsp;ARCHITECT TRACK</span></div>
+      <div class="track">LESSON 04 / 05 &nbsp;·&nbsp; 20 PHASES &nbsp;·&nbsp; beginner → architect</div>
+    </div>
+
+    <div class="eyebrow"><span class="tag">Topic 04</span> What "compiled to metadata" actually means</div>
+    <h1 class="title">Apex <span class="b">Compilation</span></h1>
+    <p class="thesis">Your Apex is turned into runnable bytecode <b>the moment you save it — not when it runs</b> — and that bytecode is stored as metadata inside your org, right beside your objects and fields. This one fact explains why bad code can't be saved, why you can't delete a field your code references, and why Salesforce can upgrade the whole platform without breaking you.</p>
+
+    <div class="hero-meta">
+      <div class="hm"><span class="k">What happens</span><span class="v">Source → bytecode</span></div>
+      <div class="hm"><span class="k">When</span><span class="v">At save / deploy time</span></div>
+      <div class="hm"><span class="k">Stored as</span><span class="v">Metadata, per org</span></div>
+      <div class="hm"><span class="k">Executed by</span><span class="v">The runtime engine</span></div>
+    </div>
+    <div class="hero-rule"></div>
+  </div>
+</header>
+
+<div class="wrap">
+<div class="layout">
+
+  <!-- ============ SIDEBAR TOC ============ -->
+  <nav class="toc" aria-label="Lesson contents">
+    <div class="toc-inner">
+      <h4>// 20 phases</h4>
+      <a href="#orient"><span class="num">00</span>Big-picture orientation</a>
+      <a href="#p1"><span class="num">01</span>Beginner explanation</a>
+      <a href="#p2"><span class="num">02</span>Why it exists</a>
+      <a href="#p3"><span class="num">03</span>Internal working</a>
+      <a href="#p4"><span class="num">04</span>Lifecycle deep dive</a>
+      <a href="#p5"><span class="num">05</span>Enterprise examples</a>
+      <a href="#p6"><span class="num">06</span>Coding examples</a>
+      <a href="#p7"><span class="num">07</span>Visual learning</a>
+      <a href="#p8"><span class="num">08</span>Common mistakes ×60</a>
+      <a href="#p9"><span class="num">09</span>Debugging</a>
+      <a href="#p10"><span class="num">10</span>Performance</a>
+      <a href="#p11"><span class="num">11</span>Security angle</a>
+      <a href="#p12"><span class="num">12</span>Interview prep</a>
+      <a href="#p13"><span class="num">13</span>Project scenarios</a>
+      <a href="#p14"><span class="num">14</span>Best practices</a>
+      <a href="#p15"><span class="num">15</span>Hidden details</a>
+      <a href="#p16"><span class="num">16</span>50 FAQs</a>
+      <a href="#p17"><span class="num">17</span>Knowledge check</a>
+      <a href="#p18"><span class="num">18</span>Hands-on exercises</a>
+      <a href="#p19"><span class="num">19</span>Revision notes</a>
+      <a href="#p20"><span class="num">20</span>Connections</a>
+      <a href="#capstone"><span class="num">★</span>End-of-topic capstone</a>
+    </div>
+  </nav>
+
+  <!-- ============ MAIN ============ -->
+  <main class="main">
+
+    <div class="mobile-toc">
+      <details>
+        <summary>// Jump to a phase</summary>
+        <div class="toc-links">
+          <a href="#orient"><span class="num">00</span>Orientation</a>
+          <a href="#p1"><span class="num">01</span>Beginner</a>
+          <a href="#p2"><span class="num">02</span>Why</a>
+          <a href="#p3"><span class="num">03</span>Internal</a>
+          <a href="#p4"><span class="num">04</span>Lifecycle</a>
+          <a href="#p5"><span class="num">05</span>Enterprise</a>
+          <a href="#p6"><span class="num">06</span>Coding</a>
+          <a href="#p7"><span class="num">07</span>Visual</a>
+          <a href="#p8"><span class="num">08</span>Mistakes</a>
+          <a href="#p9"><span class="num">09</span>Debugging</a>
+          <a href="#p10"><span class="num">10</span>Performance</a>
+          <a href="#p11"><span class="num">11</span>Security</a>
+          <a href="#p12"><span class="num">12</span>Interview</a>
+          <a href="#p13"><span class="num">13</span>Scenarios</a>
+          <a href="#p14"><span class="num">14</span>Best practice</a>
+          <a href="#p15"><span class="num">15</span>Hidden</a>
+          <a href="#p16"><span class="num">16</span>FAQs</a>
+          <a href="#p17"><span class="num">17</span>Quiz</a>
+          <a href="#p18"><span class="num">18</span>Exercises</a>
+          <a href="#p19"><span class="num">19</span>Revision</a>
+          <a href="#p20"><span class="num">20</span>Connections</a>
+          <a href="#capstone"><span class="num">★</span>Capstone</a>
+        </div>
+      </details>
+    </div>
+
+    <!-- ===== ORIENTATION ===== -->
+    <section class="phase" id="orient">
+      <div class="phase-head">
+        <span class="phase-num">00</span>
+        <div><h2>2-Minute Orientation: save is the moment of truth</h2>
+        <div class="sub">Lessons 02–03 explained the world Apex runs in. This lesson explains how your text <em>becomes</em> something that world can execute — and when.</div></div>
+      </div>
+
+      <p class="lead">Here is the single idea that reorganizes everything: <strong>Apex is compiled when you save it, not when it runs.</strong> The instant you hit Save on a class (or deploy one), Salesforce reads your source, checks it, translates it into a compact set of machine instructions called <strong>bytecode</strong>, and files that bytecode away inside your org as metadata. If any part of that translation fails, the save is rejected and nothing is stored. Later, when the code needs to run, the platform doesn't re-read your text — it grabs the pre-made bytecode and executes it.</p>
+
+      <p>Think of a <strong>translated book</strong>. A translator converts the original manuscript into another language once, carefully, before publication. Readers then read the finished translation instantly — nobody re-translates every time the book is opened. Apex compilation is that one-time translation; execution is the instant reading. The translation step is where mistakes are caught, which is why <em>you cannot even save Apex that doesn't compile.</em></p>
+
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">compile-vs-run.map</span></div><code>   ┌─────────────────────── SAVE / DEPLOY TIME ───────────────────────┐
+   │                                                                  │
+   │   your source  ──►  COMPILER  ──►  bytecode  ──►  stored as      │
+   │   (.cls text)       (checks +      (compact       METADATA in    │
+   │                      translates)   instructions)  your org       │
+   │                                                                  │
+   │        ▲ if it doesn't compile, SAVE IS REJECTED (nothing kept)  │
+   └──────────────────────────────────────────────────────────────────┘
+                                    │  (later, maybe much later)
+   ┌─────────────────────────── RUN TIME ─────────────────────────────┐
+   │                                                                  │
+   │   trigger/API/async  ──►  RUNTIME ENGINE loads the stored        │
+   │   fires the code          bytecode and EXECUTES it (governed)    │
+   │                                                                  │
+   │        ▲ no re-reading of your text — the bytecode already exists │
+   └──────────────────────────────────────────────────────────────────┘</code></pre>
+
+      <p>Everything in this lesson hangs off that split. Compilation is <strong>early</strong> (at save), <strong>strict</strong> (it validates types and references against your org's metadata), and <strong>persistent</strong> (the result is stored as metadata, tying back to Lesson 02's model). Those three properties explain compile errors, dependency locks, API versioning, and why the platform can upgrade without breaking your code.</p>
+
+      <div class="chips">
+        <span class="chip"><b>Compile</b> = save/deploy time</span>
+        <span class="chip"><b>Bytecode</b> = the runnable output</span>
+        <span class="chip"><b>Metadata</b> = where it's stored</span>
+        <span class="chip"><b>Runtime engine</b> = executes bytecode</span>
+        <span class="chip"><b>Dependencies</b> = checked &amp; locked</span>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 1 ===== -->
+    <section class="phase" id="p1">
+      <div class="phase-head"><span class="phase-num">P01</span>
+        <div><h2>Beginner Explanation</h2><div class="sub">No jargon — just "translate once, run many times."</div></div>
+      </div>
+
+      <p>Computers don't actually understand the words you type in a programming language. Source code like Apex is written for <em>humans</em> to read. Before a machine can run it, something has to translate it into instructions the machine's engine understands. That translation is called <strong>compilation</strong>, and the tool that does it is a <strong>compiler</strong>.</p>
+
+      <p>Some languages translate line-by-line, right as they run (that's called <em>interpreting</em>). Apex takes the other approach: it translates the <strong>whole thing up front, at the moment you save it</strong>, into a compact form called <strong>bytecode</strong>. From then on, running your code just means executing that already-translated bytecode — fast, with no re-translation.</p>
+
+      <div class="call why">
+        <div class="ct">◆ Plain definition</div>
+        <p><strong>Apex compilation</strong> is the process where Salesforce translates your Apex source code into bytecode (low-level instructions the runtime can execute) and checks it for errors — and this happens when you save or deploy the code, not when it runs. The bytecode is then stored inside your org and executed later on demand.</p>
+      </div>
+
+      <p>Three everyday comparisons:</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Everyday situation</th><th>How it mirrors Apex compilation</th></tr></thead>
+        <tbody>
+          <tr><td>Translating a book before printing</td><td>Translate once, carefully, before anyone reads. Readers get the finished version instantly. Compile once at save; run instantly later.</td></tr>
+          <tr><td>Building flat-pack furniture and storing it assembled</td><td>Do the hard assembly once; using it afterward is effortless. Compile-then-store; execute cheaply.</td></tr>
+          <tr><td>A spell-checker that won't let you save until errors are fixed</td><td>Problems are caught at write time, not discovered later. Apex won't save if it doesn't compile.</td></tr>
+        </tbody>
+      </table></div>
+
+      <p>The four facts a beginner must walk away with:</p>
+      <ol>
+        <li><strong>Compilation happens at save/deploy time</strong>, not at runtime. This is the opposite of "interpreted" languages that translate as they run.</li>
+        <li><strong>If it doesn't compile, you can't save it.</strong> Syntax errors, unknown fields, and type mismatches are caught immediately and block the save.</li>
+        <li><strong>The output is bytecode, stored as metadata</strong> inside your org — beside your objects and fields (Lesson 02's model).</li>
+        <li><strong>Running the code executes the stored bytecode</strong>, so execution is fast and never re-reads your source text.</li>
+      </ol>
+    </section>
+
+    <!-- ===== PHASE 2 ===== -->
+    <section class="phase" id="p2">
+      <div class="phase-head"><span class="phase-num">P02</span>
+        <div><h2>Why Compile at Save Time</h2><div class="sub">Four hard benefits — each one a consequence of translating early and strictly.</div></div>
+      </div>
+
+      <p>Salesforce could have chosen to interpret Apex line-by-line at runtime. It deliberately doesn't. Compiling at save time, and storing the result, buys four things that matter enormously in a multi-tenant platform.</p>
+
+      <div class="call why">
+        <div class="ct">◆ The core idea</div>
+        <p>Translate <em>early</em> and you catch mistakes before they can ever run, execute <em>fast</em> because the work is already done, and lock in <em>referential integrity</em> because the compiler recorded exactly what your code depends on. In a shared environment where bad code could hurt neighbors, "fail at save" is far safer than "fail at run."</p>
+      </div>
+
+      <div class="tbl"><table>
+        <thead><tr><th>Benefit</th><th>Why compile-at-save delivers it</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Errors caught early</strong></td><td>Syntax mistakes, unknown symbols, and type errors are found the instant you save — never in production at 2 a.m. You literally cannot store broken Apex.</td></tr>
+          <tr><td><strong>Fast execution</strong></td><td>The heavy work (parsing, type-checking, translating) is done once at save. At runtime the engine just executes ready bytecode, which matters when thousands of tenants share CPU.</td></tr>
+          <tr><td><strong>Referential integrity</strong></td><td>The compiler resolves every reference to objects, fields, and other classes, recording a dependency graph. That's why you can't delete a field your Apex uses — the platform knows.</td></tr>
+          <tr><td><strong>Safe platform upgrades</strong></td><td>Each class is pinned to an API version. Compiled, versioned code keeps behaving as it did even when Salesforce upgrades the shared platform 3×/year (Lesson 02).</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="call arch">
+        <div class="ct">✓ Connect it back</div>
+        <p>Compilation is not an isolated feature — it's how the promises of Lessons 02–03 are kept. Metadata storage (compiled bytecode <em>is</em> metadata), governor enforcement (the runtime instruments the bytecode to count limits), and seamless upgrades (API-version pinning) all ride on the compile step. It's the connective tissue of the platform.</p>
+      </div>
+
+      <h3>Why "fail at save" beats "fail at run"</h3>
+      <p>In a single-tenant app, a runtime type error only inconveniences you. In a multi-tenant platform, letting broken code get saved and then explode during a shared transaction is a liability for everyone. By refusing to store code that doesn't compile, Salesforce guarantees that everything runnable in an org has already passed structural and referential checks. The cost is a stricter authoring experience; the payoff is that a whole class of failures simply cannot reach runtime.</p>
+    </section>
+
+    <!-- ===== PHASE 3 ===== -->
+    <section class="phase" id="p3">
+      <div class="phase-head"><span class="phase-num">P03</span>
+        <div><h2>Internal Working</h2><div class="sub">The compiler pipeline: from your characters to stored bytecode.</div></div>
+      </div>
+
+      <p>When you save a class, your source runs through a classic compiler pipeline. You never see the stages, but knowing them demystifies every error message you'll ever get.</p>
+
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">compiler-pipeline.map</span></div><code>  SOURCE TEXT
+     │
+     ▼  ① LEXICAL ANALYSIS (tokenizing)
+  break characters into tokens: keywords, names, symbols, literals
+     │        └─ error here → "unexpected token", bad characters
+     ▼  ② PARSING (syntax analysis)
+  arrange tokens into a tree (AST) per Apex grammar
+     │        └─ error here → "expecting ';'", "missing '}'"
+     ▼  ③ SEMANTIC ANALYSIS (the strict part)
+  type-check, resolve names against the org's METADATA:
+  does this SObject/field/method/class actually exist? types match?
+     │        └─ error here → "Variable does not exist", "Method not found",
+     │                        "Field is not writeable", type mismatches
+     ▼  ④ BYTECODE GENERATION
+  emit compact runtime instructions from the validated tree
+     │        └─ error here → "method too large" (bytecode size cap)
+     ▼  ⑤ STORAGE
+  persist bytecode (+ symbol info) as METADATA in your org
+             └─ now runnable; source is kept too</code></pre>
+
+      <h3>The three kinds of checks in stage ③</h3>
+      <dl class="kv">
+        <dt>Existence</dt><dd>Every object, field, method, and class you reference must exist in the org's metadata at compile time. Reference something that isn't there and the save fails.</dd>
+        <dt>Type safety</dt><dd>Apex is strongly typed. Assigning a String to an Integer, or calling a method with wrong argument types, is rejected at compile time — not at runtime.</dd>
+        <dt>Access &amp; shape</dt><dd>The compiler checks that fields are writeable when you write them, that method signatures match, and that overrides/interfaces are satisfied.</dd>
+      </dl>
+
+      <div class="call gov">
+        <div class="ct">▲ The dependency graph</div>
+        <p>Because stage ③ resolves every reference, the compiler builds a <strong>dependency graph</strong>: "class A uses field X on object Y and calls method M on class B." Salesforce stores these dependencies. This is the mechanism behind the famous <em>"cannot delete — referenced by Apex"</em> errors, and it's why changing shared metadata can force dependent classes to recompile.</p>
+      </div>
+
+      <h3>What actually gets stored</h3>
+      <p>After a successful compile, your org holds both the <strong>source</strong> (so you can view/edit it) and the compiled <strong>bytecode</strong> (what actually runs), plus symbol information the platform uses for tooling like autocomplete and dependency tracking. All of it lives as metadata in the shared multi-tenant database, partitioned to your org exactly like your objects and fields.</p>
+
+      <h3>How it runs later</h3>
+      <p>At execution time, the <strong>Apex runtime engine</strong> loads your class's stored bytecode and executes it on Salesforce's application servers, instrumented so the governor-limit counters (Lesson 03) tick as it goes. There's no compilation on the hot path — unless the class was invalidated by a metadata change and needs a one-time recompile first (covered next).</p>
+    </section>
+
+    <!-- ===== PHASE 4 ===== -->
+    <section class="phase" id="p4">
+      <div class="phase-head"><span class="phase-num">P04</span>
+        <div><h2>Lifecycle Deep Dive</h2><div class="sub">Save, store, invalidate, recompile, version — the full life of compiled Apex.</div></div>
+      </div>
+
+      <h3>1 · Compile on save (interactive)</h3>
+      <p>In a Developer org or sandbox, editing a class in the Developer Console or an IDE compiles it immediately on save. Success stores the bytecode; failure shows the error and stores nothing. This is the tight authoring loop.</p>
+
+      <h3>2 · Compile on deploy</h3>
+      <p>Production orgs don't allow editing Apex directly (by default). Code arrives via <strong>deployment</strong> — change sets, the Metadata API, or SFDX. The deployment performs a compile step for the incoming Apex, and <strong>if any class fails to compile, the entire deployment fails and rolls back</strong>. (Deployments to production also require test coverage, but that's a separate gate; compilation is the prerequisite.)</p>
+
+      <div class="call note">
+        <div class="ct">● Compile ≠ tests</div>
+        <p>Compiling proves the code is <em>structurally valid and references resolve</em>. It does <em>not</em> prove the code is <em>correct</em>. Correctness is what unit tests verify, and production deployments require ≥75% coverage. Two different gates: the compiler checks shape; tests check behavior.</p>
+      </div>
+
+      <h3>3 · Invalidation &amp; lazy recompilation</h3>
+      <p>Compiled bytecode assumes the metadata it was built against. If you change something a class depends on — modify a referenced field, edit a class it calls — that class's stored bytecode is marked <strong>invalid</strong>. Salesforce doesn't recompile everything immediately; it <strong>recompiles lazily</strong>, on the next execution of the invalidated class. That first post-change run does the recompile transparently (which is why it can be marginally slower), then subsequent runs use the fresh bytecode.</p>
+
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">invalidation.map</span></div><code>  change a referenced field ──► dependent classes flagged INVALID
+                                          │
+                          next time a flagged class runs
+                                          ▼
+                     runtime RECOMPILES it once (transparent)
+                                          │
+                                          ▼
+                        fresh bytecode stored & executed
+                     (later runs are fast again — no recompile)</code></pre>
+
+      <h3>4 · API version pinning</h3>
+      <p>Every Apex class carries an <strong>API version</strong> (e.g., 60.0). The compiler and runtime honor that version's behavior, so code written and versioned against an older release keeps behaving the same way even after Salesforce upgrades the shared platform. This is the compile-time half of the "customizations survive upgrades" promise from Lesson 02 — the platform advances, but your class is pinned to the semantics it was built for until you deliberately raise its version.</p>
+
+      <h3>5 · Managed packages</h3>
+      <p>When an ISV builds a managed package, their Apex is compiled and the <strong>bytecode is distributed</strong> to subscriber orgs; subscribers generally can't see the source. The package's code runs in the subscriber org under the ISV's namespace, isolated from the subscriber's own components (Lesson 02's metadata isolation). Compilation is what makes shippable, source-protected Apex possible.</p>
+
+      <h3>The size ceilings the compiler enforces</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Limit</th><th>Value</th><th>Error when exceeded</th></tr></thead>
+        <tbody>
+          <tr><td>Max compiled size of a single method</td><td><code>65,535</code> bytecode units</td><td><code>Method too large</code></td></tr>
+          <tr><td>Max Apex code in an org (all classes+triggers)</td><td><code>6 MB</code> (excludes managed packages &amp; certain test code)</td><td>Deployment/save blocked</td></tr>
+          <tr><td>Max size of a single class/trigger</td><td>Bytecode-bounded (very large classes fail)</td><td><code>Code too large</code></td></tr>
+        </tbody>
+      </table></div>
+      <div class="call gov">
+        <div class="ct">▲ Why "method too large" happens</div>
+        <p>These are <em>compile-time</em> limits, not runtime governor limits. A single method compiling to more than 65,535 bytecode units is rejected at save. It usually signals a monster method that should be decomposed — which is also better design. The fix is refactoring into smaller methods, not a platform setting.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 5 ===== -->
+    <section class="phase" id="p5">
+      <div class="phase-head"><span class="phase-num">P05</span>
+        <div><h2>Real Enterprise Examples</h2><div class="sub">Where compilation behavior decides outcomes in real orgs.</div></div>
+      </div>
+
+      <h3>1 · "We can't delete this field — 47 things reference it"</h3>
+      <p>A team tries to remove a custom field during a data-model cleanup and Salesforce blocks it, listing dozens of Apex classes, triggers, flows, and layouts that reference it. <strong>Why:</strong> the compiler recorded a dependency on that field when each class was saved. <strong>The work:</strong> update or remove every reference first (so the code recompiles cleanly without it), then delete the field. The dependency graph built at compile time is protecting you from creating broken code — annoying, but exactly the point.</p>
+
+      <h3>2 · A production deployment fails on one class</h3>
+      <p>A large change set to production fails, and the log points at a single class that references a method removed in a refactor. <strong>Why:</strong> deployment compiles all incoming Apex; one class couldn't resolve its reference, so the <em>entire</em> deployment rolled back. <strong>The work:</strong> fix the reference, re-validate, redeploy. The all-or-nothing compile gate means you ship a consistent, fully-compiling set or nothing.</p>
+
+      <h3>3 · The "Method too large" wall</h3>
+      <p>A developer generates an enormous method (say, a giant hardcoded mapping) and the save fails with <code class="inline">Method too large</code>. <strong>Why:</strong> it exceeded the 65,535-unit per-method bytecode ceiling. <strong>The work:</strong> break the logic into smaller methods, move data into Custom Metadata or a static resource instead of inline code. A compile-time ceiling nudged the team toward better structure.</p>
+
+      <h3>4 · Behavior shifts after a release, but only for old code</h3>
+      <p>After a Salesforce upgrade, a team notices a class behaving slightly differently while others are unchanged. <strong>Why:</strong> the changed class had been bumped to a newer API version that altered a method's behavior, while the rest stayed pinned to their original versions. <strong>The work:</strong> review API-version changes deliberately and test against the pre-release. API-version pinning is why <em>most</em> code was unaffected — and why the one bumped class wasn't.</p>
+
+      <div class="call arch">
+        <div class="ct">✓ The pattern across all four</div>
+        <p>Every example is the compile step asserting itself: dependencies are tracked (1), the deploy gate is all-or-nothing (2), size ceilings force decomposition (3), and API-version pinning governs upgrade behavior (4). Understanding compilation turns these from mysterious blockers into predictable, reasoned behavior.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 6 ===== -->
+    <section class="phase" id="p6">
+      <div class="phase-head"><span class="phase-num">P06</span>
+        <div><h2>Coding Examples — Every Keyword Explained</h2><div class="sub">The line between compile-time and runtime errors, made concrete.</div></div>
+      </div>
+
+      <p>The most useful skill this lesson gives you is telling <strong>compile-time</strong> errors (caught at save, block the save) from <strong>runtime</strong> errors (only appear when the code runs). These examples draw that line sharply.</p>
+
+      <h3>Example 1 — compile-time errors (you can't even save this)</h3>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">WontCompile.cls</span></div><code><span class="kw">public class</span> <span class="ty">WontCompile</span> {
+    <span class="kw">public</span> <span class="kw">void</span> demo() {
+        <span class="ty">Integer</span> n = <span class="st">'hello'</span>;          <span class="cm">// ✖ type mismatch: String → Integer</span>
+        <span class="ty">Account</span> a = <span class="kw">new</span> <span class="ty">Account</span>();
+        a.Not_A_Real_Field__c = <span class="nm">5</span>;       <span class="cm">// ✖ field doesn't exist in metadata</span>
+        someMethodThatDoesNotExist();      <span class="cm">// ✖ unknown method</span>
+        <span class="ty">Integer</span> x = <span class="nm">10</span>                    <span class="cm">// ✖ missing semicolon (syntax)</span>
+    }
+}
+<span class="cm">// Result: SAVE REJECTED. None of this reaches runtime.</span></code></pre>
+      <ul>
+        <li><code class="inline">Integer n = 'hello';</code> — caught in <strong>semantic analysis</strong> (type check). Apex is strongly typed.</li>
+        <li><code class="inline">a.Not_A_Real_Field__c</code> — caught because the compiler resolves fields against the org's metadata and this one isn't there.</li>
+        <li>The missing semicolon — caught in <strong>parsing</strong> (syntax). </li>
+        <li><strong>The point:</strong> all four are structural/referential problems the compiler finds at save. They can never cause a production incident because the code can't be stored.</li>
+      </ul>
+
+      <h3>Example 2 — runtime errors (compiles fine, fails when run)</h3>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">CompilesButFails.cls</span></div><code><span class="kw">public class</span> <span class="ty">CompilesButFails</span> {
+    <span class="kw">public</span> <span class="kw">void</span> demo(<span class="ty">List</span>&lt;<span class="ty">Account</span>&gt; accts) {
+        <span class="ty">Account</span> a = <span class="kw">null</span>;
+        <span class="ty">System</span>.debug(a.Name);              <span class="cm">// compiles! but throws NullPointerException at RUN</span>
+
+        <span class="ty">Integer</span> total = <span class="nm">0</span>;
+        <span class="kw">for</span> (<span class="ty">Integer</span> i = <span class="nm">0</span>; i &lt; <span class="nm">1000</span>; i++) {
+            <span class="ty">List</span>&lt;<span class="ty">Contact</span>&gt; c = [<span class="kw">SELECT</span> Id <span class="kw">FROM</span> Contact]; <span class="cm">// compiles! SOQL-in-loop</span>
+        }                                    <span class="cm">// throws LimitException at RUN (Lesson 03)</span>
+    }
+}
+<span class="cm">// The compiler sees valid types, real fields, correct syntax → it SAVES.</span>
+<span class="cm">// The problems are behavioral and only surface during execution.</span></code></pre>
+      <ul>
+        <li><code class="inline">a.Name</code> on a null reference — perfectly valid <em>shape</em>, so it compiles; the null only exists at runtime, so the NPE is a runtime error.</li>
+        <li>The SOQL-in-loop — syntactically and semantically valid, so it compiles; the governor limit is a <em>runtime</em> enforcement (Lesson 03).</li>
+        <li><strong>The point:</strong> the compiler guarantees structure, not behavior. Null pointers, governor limits, and DML failures are the runtime's domain — which is exactly why unit tests exist.</li>
+      </ul>
+
+      <h3>Example 3 — the dependency lock in action</h3>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">DependencyDemo.cls</span></div><code><span class="kw">public class</span> <span class="ty">InvoiceService</span> {
+    <span class="kw">public</span> <span class="ty">Decimal</span> total(<span class="ty">Id</span> invId) {
+        <span class="cm">// At SAVE, the compiler records: this class depends on</span>
+        <span class="cm">// Invoice__c.Amount__c existing and being of a numeric type.</span>
+        <span class="ty">Invoice__c</span> inv = [<span class="kw">SELECT</span> Amount__c <span class="kw">FROM</span> Invoice__c <span class="kw">WHERE</span> Id = :invId];
+        <span class="kw">return</span> inv.Amount__c;
+    }
+}
+<span class="cm">// Now try to DELETE Invoice__c.Amount__c in Setup:</span>
+<span class="cm">//   ✖ "Cannot delete — referenced by Apex class InvoiceService"</span>
+<span class="cm">// The compile-time dependency graph is enforcing integrity.</span></code></pre>
+      <ul>
+        <li>The compiler recorded the dependency on <code class="inline">Amount__c</code> when this class was saved.</li>
+        <li>Salesforce consults that graph before allowing schema changes, blocking deletions that would leave Apex referencing a non-existent field.</li>
+        <li><strong>The point:</strong> referential integrity you feel every day (the "can't delete" errors) is a direct product of compile-time dependency resolution.</li>
+      </ul>
+
+      <div class="call arch">
+        <div class="ct">✓ The whole topic in three snippets</div>
+        <p>Structure/references are compile-time (Ex. 1) → behavior/limits/nulls are runtime (Ex. 2) → and the dependency graph the compiler builds enforces schema integrity (Ex. 3). Knowing which errors live where makes you dramatically faster at diagnosing problems.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 7 ===== -->
+    <section class="phase" id="p7">
+      <div class="phase-head"><span class="phase-num">P07</span>
+        <div><h2>Visual Learning</h2><div class="sub">The pipeline, the compile-vs-runtime split, and an error-location table.</div></div>
+      </div>
+
+      <h3>Compile-time vs. runtime — where each error lives</h3>
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">error-territory.map</span></div><code>   COMPILE TIME (at save/deploy)        RUNTIME (when code executes)
+   ─────────────────────────────        ────────────────────────────
+   • syntax errors (missing ; } )       • NullPointerException
+   • unknown variable / method          • governor LimitException
+   • type mismatch                      • DmlException / validation
+   • field/object doesn't exist         • QueryException (no rows, etc.)
+   • method too large / code too large  • CalloutException
+   • unimplemented interface method     • divide by zero, cast errors
+        │                                       │
+        ▼                                       ▼
+   BLOCKS THE SAVE (nothing stored)     HAPPENS LIVE (rolls back txn)
+   caught by: the COMPILER              caught by: the RUNTIME ENGINE</code></pre>
+
+      <h3>The lifecycle, end to end</h3>
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">lifecycle.txt</span></div><code>   write ──► SAVE/DEPLOY ──► compile (lex→parse→semantic→bytecode)
+                                 │
+                     ┌───────────┴───────────┐
+                  FAILS                     SUCCEEDS
+                     │                         │
+              show error,               store bytecode + source
+              store nothing             + dependency graph as METADATA
+                                             │
+                          (a referenced field changes?)
+                                             │
+                                    flag INVALID ──► lazy recompile
+                                             │        on next run
+                                             ▼
+                            RUNTIME ENGINE loads bytecode, executes,
+                            governor counters tick (Lesson 03)</code></pre>
+
+      <h3>Compilation facts cheat-table</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Question</th><th>Answer</th></tr></thead>
+        <tbody>
+          <tr><td>When does Apex compile?</td><td>At save / deploy time (not at runtime).</td></tr>
+          <tr><td>Compiled to what?</td><td>Bytecode (compact runtime instructions).</td></tr>
+          <tr><td>Stored where?</td><td>As metadata inside your org (with source + symbols).</td></tr>
+          <tr><td>Executed by?</td><td>The Apex runtime engine, on Salesforce servers.</td></tr>
+          <tr><td>Can broken code be saved?</td><td>No — a failed compile blocks the save.</td></tr>
+          <tr><td>What forces a recompile?</td><td>A change to referenced metadata → lazy recompile on next run.</td></tr>
+          <tr><td>Per-method bytecode ceiling?</td><td>65,535 units → "Method too large".</td></tr>
+          <tr><td>Org Apex code ceiling?</td><td>6 MB (excludes managed packages).</td></tr>
+          <tr><td>How do upgrades not break code?</td><td>Each class is pinned to its API version.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ===== PHASE 8 ===== -->
+    <section class="phase" id="p8">
+      <div class="phase-head"><span class="phase-num">P08</span>
+        <div><h2>Common Mistakes — 60 of Them</h2><div class="sub">20 beginner · 20 experienced · 20 senior/architect. Most compilation pain is a misunderstanding of <em>when</em> and <em>what</em> the compiler checks.</div></div>
+      </div>
+
+      <h3>Top 20 — Beginner</h3>
+      <ol class="mlist">
+        <li>Thinking Apex is interpreted / compiles when it runs. <span class="fix">→ It compiles at save/deploy time.</span></li>
+        <li>Not understanding why a class won't save. <span class="fix">→ A compile error is blocking it; read the message.</span></li>
+        <li>Confusing compile-time with runtime errors. <span class="fix">→ Structure/refs = compile; behavior/nulls/limits = runtime.</span></li>
+        <li>Assuming "it saved" means "it's correct." <span class="fix">→ Compile checks shape, not behavior; write tests.</span></li>
+        <li>Referencing a field/object that doesn't exist. <span class="fix">→ Create it first; the compiler resolves against metadata.</span></li>
+        <li>Not knowing Apex is strongly typed. <span class="fix">→ String→Integer and similar mismatches fail at compile.</span></li>
+        <li>Missing a semicolon and not recognizing it. <span class="fix">→ That's a syntax (parse) error.</span></li>
+        <li>Trying to edit Apex directly in production. <span class="fix">→ Production Apex arrives via deployment.</span></li>
+        <li>Deleting a field that Apex references. <span class="fix">→ Remove the references first (dependency lock).</span></li>
+        <li>Believing coverage is checked at compile. <span class="fix">→ Coverage is a deploy gate, separate from compiling.</span></li>
+        <li>Not knowing bytecode is stored as metadata. <span class="fix">→ Compiled code lives in your org like other metadata.</span></li>
+        <li>Assuming compilation slows runtime. <span class="fix">→ It's done at save; runtime executes ready bytecode.</span></li>
+        <li>Equating "compiles" with "passes tests." <span class="fix">→ Two different gates entirely.</span></li>
+        <li>Ignoring the API version on a class. <span class="fix">→ It pins behavior across platform upgrades.</span></li>
+        <li>Not understanding "referenced by Apex" errors. <span class="fix">→ The compile-time dependency graph is protecting integrity.</span></li>
+        <li>Thinking managed-package source is visible. <span class="fix">→ Subscribers get compiled bytecode, not source.</span></li>
+        <li>Wondering why the first run after a change is slower. <span class="fix">→ Lazy recompilation of the invalidated class.</span></li>
+        <li>Saving a class that leaves an interface method unimplemented. <span class="fix">→ The compiler rejects it.</span></li>
+        <li>Treating a field-name typo as a runtime bug. <span class="fix">→ It's a compile-time unresolved reference.</span></li>
+        <li>Getting SObject/field spelling or API names wrong. <span class="fix">→ They must match metadata exactly at compile.</span></li>
+      </ol>
+
+      <h3>Top 20 — Experienced</h3>
+      <ol class="mlist amber">
+        <li>Writing giant methods that hit "Method too large." <span class="fix">→ Decompose into smaller methods.</span></li>
+        <li>Hardcoding large data inline. <span class="fix">→ Move to Custom Metadata / static resources.</span></li>
+        <li>No dependency management → deployment compile failures. <span class="fix">→ Track and deploy consistent sets.</span></li>
+        <li>Deploying a partial set referencing removed members. <span class="fix">→ Include all interdependent components.</span></li>
+        <li>Ignoring lazy-recompilation cost after schema changes. <span class="fix">→ Expect a one-time slower run; warm critical paths.</span></li>
+        <li>Heavy/circular dependencies causing wide recompilation. <span class="fix">→ Decouple with interfaces; reduce coupling.</span></li>
+        <li>Bumping API versions carelessly. <span class="fix">→ Review behavior changes; test after bumps.</span></li>
+        <li>Assuming compile success transfers across orgs. <span class="fix">→ Metadata differs; validate per target org.</span></li>
+        <li>Not tracking the 6 MB org code budget. <span class="fix">→ Monitor total Apex size as it grows.</span></li>
+        <li>Referencing fields that may not exist in all orgs. <span class="fix">→ Use dynamic Apex / describe for optional refs.</span></li>
+        <li>Not using dynamic SOQL/describe where a ref is conditional. <span class="fix">→ Avoid hard compile dependencies on optional metadata.</span></li>
+        <li>Leaving dead code that still locks schema. <span class="fix">→ Remove unused Apex to free dependencies and space.</span></li>
+        <li>Pushing to production without validating first. <span class="fix">→ Run a validation-only deploy (compiles + tests).</span></li>
+        <li>Forgetting flows/formulas also create dependencies. <span class="fix">→ Include them in change-impact analysis.</span></li>
+        <li>Renaming a field API name and breaking Apex. <span class="fix">→ Update all references; API name is the compile key.</span></li>
+        <li>Ignoring compile order for interdependent classes. <span class="fix">→ Deploy the whole graph together.</span></li>
+        <li>Assuming triggers compile independently of handlers. <span class="fix">→ A trigger's handler class must compile too.</span></li>
+        <li>Not testing after API-version bumps. <span class="fix">→ Version changes can alter behavior.</span></li>
+        <li>Broad inline SOQL hard-binding many field deps. <span class="fix">→ Query lean; limit unnecessary dependencies.</span></li>
+        <li>Confusing test annotations with compilation effects. <span class="fix">→ They affect tests/deploys, not the compile itself.</span></li>
+      </ol>
+
+      <h3>Top 20 — Senior / Architect</h3>
+      <ol class="mlist red">
+        <li>No dependency-management strategy for a large codebase. <span class="fix">→ Modularize; document and govern dependencies.</span></li>
+        <li>Monolithic classes creeping toward size limits. <span class="fix">→ Enforce decomposition standards.</span></li>
+        <li>No CI validation gate that compiles on every change. <span class="fix">→ Fail builds on compile errors early.</span></li>
+        <li>Ignoring the org-wide 6 MB code budget in strategy. <span class="fix">→ Plan for it; offload config/data out of code.</span></li>
+        <li>Tight coupling forcing mass edits/recompiles on schema change. <span class="fix">→ Isolate volatile deps behind interfaces.</span></li>
+        <li>No API-versioning policy across the team. <span class="fix">→ Standardize when/how versions are raised.</span></li>
+        <li>Package design that blocks subscriber schema changes. <span class="fix">→ Design dependencies and deprecation carefully.</span></li>
+        <li>Not hiding volatile dependencies behind abstractions. <span class="fix">→ Interface/DI to contain change blast radius.</span></li>
+        <li>Treating compile as the only quality gate. <span class="fix">→ Add tests, review, and behavior checks.</span></li>
+        <li>No safe field-deprecation strategy given the dependency graph. <span class="fix">→ Deprecate → migrate refs → delete, in order.</span></li>
+        <li>Underusing dynamic references where cross-org flexibility is needed. <span class="fix">→ Describe/dynamic Apex for optional metadata.</span></li>
+        <li>Poor package/namespace boundaries complicating cross-package compiles. <span class="fix">→ Define clean interfaces between packages.</span></li>
+        <li>No plan for recompilation impact during big migrations. <span class="fix">→ Sequence and warm critical paths.</span></li>
+        <li>Ignoring API-pinning implications for pre-release testing. <span class="fix">→ Test upgrades against pinned versions.</span></li>
+        <li>Letting unused Apex accumulate, locking schema &amp; eating the 6 MB. <span class="fix">→ Periodic dead-code removal.</span></li>
+        <li>No modular architecture → all-or-nothing deployment risk. <span class="fix">→ Decompose into independently deployable units.</span></li>
+        <li>Not modeling cross-object dependency chains in impact analysis. <span class="fix">→ Map the full dependency graph before changes.</span></li>
+        <li>Compiling configuration into code instead of Custom Metadata. <span class="fix">→ Externalize config to reduce recompiles/deploys.</span></li>
+        <li>No governance over who edits shared base classes / bumps versions. <span class="fix">→ Change control on high-dependency code.</span></li>
+        <li>Not deciding source-protection vs. transparency up front. <span class="fix">→ Choose packaging strategy deliberately.</span></li>
+      </ol>
+    </section>
+
+    <!-- ===== PHASE 9 ===== -->
+    <section class="phase" id="p9">
+      <div class="phase-head"><span class="phase-num">P09</span>
+        <div><h2>Debugging Compilation Issues</h2><div class="sub">Reading compile errors and deployment failures, and finding what depends on what.</div></div>
+      </div>
+
+      <h3>Compile-error messages and what they mean</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Message</th><th>Stage / cause</th><th>Fix</th></tr></thead>
+        <tbody>
+          <tr><td><code>expecting a right curly bracket, found '...'</code></td><td>Parsing — a syntax error (unbalanced braces/semicolons).</td><td>Balance braces; check the line indicated and just above it.</td></tr>
+          <tr><td><code>Variable does not exist: X</code></td><td>Semantic — unresolved name (typo, wrong scope, missing field).</td><td>Check spelling/API name, declaration, and that the field/object exists.</td></tr>
+          <tr><td><code>Method does not exist or incorrect signature</code></td><td>Semantic — no matching method/args.</td><td>Fix the method name or argument types to match a real signature.</td></tr>
+          <tr><td><code>Illegal assignment from String to Integer</code></td><td>Semantic — type mismatch (strong typing).</td><td>Convert types explicitly or fix the variable type.</td></tr>
+          <tr><td><code>Field is not writeable / not accessible</code></td><td>Semantic — writing a read-only/inaccessible field.</td><td>Use a writeable field or adjust the operation.</td></tr>
+          <tr><td><code>Method too large</code></td><td>Bytecode gen — method exceeds 65,535 units.</td><td>Split into smaller methods; externalize inline data.</td></tr>
+          <tr><td><code>Class X must implement the method ... from interface Y</code></td><td>Semantic — unimplemented interface member.</td><td>Implement the required method signature.</td></tr>
+          <tr><td><code>Dependent class is invalid and needs recompilation</code></td><td>A referenced class/field changed; this class must rebuild.</td><td>Fix/redeploy the dependency chain together.</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="call gov">
+        <div class="ct">▲ Deployment compile failures</div>
+        <p>A deployment compiles <em>all</em> incoming Apex and fails entirely if any class doesn't compile. The error log names the offending class and line. Because it's all-or-nothing, the fix is to make the <em>whole set</em> compile: include every interdependent component and re-run a validation-only deploy before the real one.</p>
+      </div>
+
+      <h3>Tools for finding dependencies and errors</h3>
+      <ul>
+        <li><strong>Developer Console → Problems panel.</strong> Lists compile errors across your classes in real time as you save.</li>
+        <li><strong>Setup → "Where is this used?" / dependency views.</strong> Shows what references a field, object, or class before you change or delete it — the dependency graph made visible.</li>
+        <li><strong>Deployment status &amp; validation-only deploys.</strong> Run a check-only deployment to compile and test without committing, surfacing failures safely.</li>
+        <li><strong>Tooling API — SymbolTable.</strong> The compiler's symbol information (types, members, references) is exposed via the Tooling API; IDEs use it for autocomplete and dependency analysis.</li>
+        <li><strong>Metadata/SFDX source tracking.</strong> Helps ensure you deploy a complete, mutually-compiling set rather than a partial one.</li>
+      </ul>
+
+      <div class="call note">
+        <div class="ct">● Debugging workflow</div>
+        <p>(1) Read the message — it names the stage and usually the exact symbol/line. (2) Decide: syntax, unresolved reference, type, or size. (3) For dependency/deletion blocks, use "Where is this used?" to find every reference. (4) For deploys, make the whole set compile via a validation-only run. (5) Remember: if it's a null/limit/DML problem, that's runtime — different lesson.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 10 ===== -->
+    <section class="phase" id="p10">
+      <div class="phase-head"><span class="phase-num">P10</span>
+        <div><h2>Performance &amp; Structure Optimization</h2><div class="sub">bad → better → best → architect, framed around compile size, recompilation blast radius, and deploy speed.</div></div>
+      </div>
+
+      <p>Compilation performance isn't about a runtime hot loop — it's about keeping code compilable, deployable, and cheap to change. The tiers below optimize <em>those</em>.</p>
+
+      <h3>Worked example: a class that maps 5,000 product codes to labels</h3>
+
+      <h4>① Bad — a giant inline method</h4>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">tier1_bad.cls</span></div><code><span class="kw">public class</span> <span class="ty">ProductLabels</span> {
+    <span class="kw">public</span> <span class="ty">String</span> label(<span class="ty">String</span> code) {
+        <span class="ty">Map</span>&lt;<span class="ty">String</span>,<span class="ty">String</span>&gt; m = <span class="kw">new</span> <span class="ty">Map</span>&lt;<span class="ty">String</span>,<span class="ty">String</span>&gt;();
+        m.put(<span class="st">'A001'</span>,<span class="st">'Widget'</span>); m.put(<span class="st">'A002'</span>,<span class="st">'Gadget'</span>);
+        <span class="cm">// ...5,000 more put() lines hardcoded...</span>
+        <span class="kw">return</span> m.get(code);
+    }
+}
+<span class="cm">// Risks: "Method too large", bloats the 6 MB org budget,</span>
+<span class="cm">// and every label change is a code change + deploy.</span></code></pre>
+
+      <h4>② Better — decomposed methods</h4>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">tier2_better.cls</span></div><code><span class="cm">// Split the giant method so no single method hits the bytecode cap</span>
+<span class="kw">private</span> <span class="kw">void</span> loadA(<span class="ty">Map</span>&lt;<span class="ty">String</span>,<span class="ty">String</span>&gt; m){ <span class="cm">/* A-series */</span> }
+<span class="kw">private</span> <span class="kw">void</span> loadB(<span class="ty">Map</span>&lt;<span class="ty">String</span>,<span class="ty">String</span>&gt; m){ <span class="cm">/* B-series */</span> }
+<span class="cm">// Compiles, but the data is STILL in code — changes still need a deploy.</span></code></pre>
+
+      <h4>③ Best — data out of code (Custom Metadata)</h4>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">tier3_best.cls</span></div><code><span class="cm">// Store the mapping as Custom Metadata records; query it, don't compile it</span>
+<span class="kw">public</span> <span class="ty">String</span> label(<span class="ty">String</span> code) {
+    <span class="ty">Product_Label__mdt</span> r = <span class="ty">Product_Label__mdt</span>.getInstance(code);
+    <span class="kw">return</span> r != <span class="kw">null</span> ? r.Label__c : <span class="kw">null</span>;
+}
+<span class="cm">// No size risk, tiny bytecode, and admins change labels WITHOUT a deploy.</span></code></pre>
+
+      <h4>④ Architect — isolate volatile dependencies</h4>
+      <div class="call arch">
+        <div class="ct">✓ Architect tier</div>
+        <p>Beyond this one class, the architect minimizes <strong>recompilation blast radius</strong> and <strong>deployment risk</strong>: put configuration and data in <strong>Custom Metadata</strong> (not compiled-in), hide volatile references behind <strong>interfaces</strong> so a schema change touches one adapter instead of fifty classes, use <strong>dynamic Apex/describe</strong> where a reference is optional across orgs, keep classes small and cohesive so deploys are modular rather than all-or-nothing, and remove dead code so it neither locks schema nor consumes the 6 MB budget. The goal: changes should be cheap to make and cheap to compile.</p>
+      </div>
+
+      <h3>The compile-health ladder</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Tier</th><th>Move</th><th>What it improves</th></tr></thead>
+        <tbody>
+          <tr><td>Bad</td><td>Giant inline method</td><td>Nothing — risks size limits, bloat, constant deploys.</td></tr>
+          <tr><td>Better</td><td>Decompose methods</td><td>Avoids "method too large"; still deploy-to-change.</td></tr>
+          <tr><td>Best</td><td>Config/data in Custom Metadata</td><td>Tiny bytecode; change without deploying.</td></tr>
+          <tr><td>Architect</td><td>Interfaces + dynamic refs + modularity</td><td>Small recompile blast radius; low deploy risk; portable.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ===== PHASE 11 ===== -->
+    <section class="phase" id="p11">
+      <div class="phase-head"><span class="phase-num">P11</span>
+        <div><h2>The Security Angle</h2><div class="sub">Compilation is quietly a security and integrity control.</div></div>
+      </div>
+
+      <p>Compile-at-save isn't only about performance and error-catching — it hardens the platform in ways worth naming explicitly.</p>
+
+      <h3>1 · No arbitrary runtime code execution</h3>
+      <p>Apex has <strong>no <code class="inline">eval()</code></strong> — you cannot take an arbitrary string at runtime and execute it as new Apex code. All executable Apex must pass through the compiler at save/deploy time. This closes an entire category of injection attacks common in interpreted environments: an attacker can't smuggle a string that becomes running code. (Dynamic <em>SOQL</em> and dynamic <em>describe</em> exist, but they don't compile-and-run new logic, and dynamic SOQL must still be written safely with bind variables/escaping.)</p>
+
+      <div class="call why">
+        <div class="ct">◆ Why this matters</div>
+        <p>Because every line of executable Apex was compiled ahead of time, the runtime never faces unknown, unvetted code. The set of things that <em>can</em> run in an org is fixed and inspectable. That's a strong security posture the compile model gives you for free.</p>
+      </div>
+
+      <h3>2 · Referential integrity as a safety net</h3>
+      <p>The compile-time dependency graph prevents changes that would leave code referencing something that no longer exists. You can't accidentally delete a field out from under working logic — the platform stops you. This protects data and process integrity across a large, multi-developer org where one person's cleanup could otherwise silently break another's code.</p>
+
+      <h3>3 · Source protection for intellectual property</h3>
+      <p>Managed packages distribute <strong>compiled bytecode, not source</strong>. An ISV's algorithms ship and run in subscriber orgs without exposing the source code, protecting IP while still executing under the subscriber's namespace isolation (Lesson 02). Compilation is what makes source-protected, distributable Apex possible.</p>
+
+      <h3>4 · Strong typing eliminates a class of bugs before runtime</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Compile-time guarantee</th><th>Security/integrity payoff</th></tr></thead>
+        <tbody>
+          <tr><td>Type safety enforced</td><td>Type-confusion bugs can't reach production; the shape of data is verified.</td></tr>
+          <tr><td>References must resolve</td><td>No "undefined is not a function" surprises live; broken code can't be stored.</td></tr>
+          <tr><td>Interfaces must be satisfied</td><td>Contracts are enforced, so callers can trust implementations compiled successfully.</td></tr>
+          <tr><td>No runtime code injection (no eval)</td><td>Closes string-to-code injection vectors entirely.</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="call arch">
+        <div class="ct">✓ Architect framing</div>
+        <p>Note what compilation does <em>not</em> secure: it doesn't enforce CRUD/FLS/sharing (that's your Apex's job — Lesson 02) and it doesn't validate behavior (that's tests). Compilation secures <em>structure, references, and the boundary of what can run</em>. Knowing precisely which guarantees you get for free — and which you must add — is the architect's job.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 12 ===== -->
+    <section class="phase" id="p12">
+      <div class="phase-head"><span class="phase-num">P12</span>
+        <div><h2>Interview Preparation</h2><div class="sub">What's asked at each level, with model answers.</div></div>
+      </div>
+
+      <h3>Junior / entry</h3>
+      <div class="faq">
+        <details><summary><span class="q">Q</span>Is Apex compiled or interpreted, and when does compilation happen?</summary><div class="ans"><p>Apex is compiled — to bytecode — and compilation happens at save/deploy time, not at runtime. If the code doesn't compile, you can't save it. At runtime, the engine executes the pre-compiled bytecode.</p></div></details>
+        <details><summary><span class="q">Q</span>Give an example of a compile-time error vs. a runtime error.</summary><div class="ans"><p>Compile-time: a type mismatch, a missing semicolon, or referencing a field that doesn't exist — these block the save. Runtime: a NullPointerException, a governor LimitException, or a DmlException — these only occur when the code runs.</p></div></details>
+        <details><summary><span class="q">Q</span>Why can't you delete a field that Apex references?</summary><div class="ans"><p>When the class compiled, the compiler recorded a dependency on that field. Salesforce enforces that dependency graph and blocks deletions that would leave Apex referencing something that no longer exists.</p></div></details>
+      </div>
+
+      <h3>Mid-level</h3>
+      <div class="faq">
+        <details><summary><span class="q">Q</span>Walk through what happens when you save an Apex class.</summary><div class="ans"><p>The source is tokenized (lexical analysis), parsed into a syntax tree, semantically analyzed (type-checking and resolving every reference against the org's metadata), then compiled to bytecode. If all stages pass, the bytecode plus source and symbol/dependency info is stored as metadata in the org; otherwise the save is rejected with an error.</p></div></details>
+        <details><summary><span class="q">Q</span>What is lazy recompilation and when does it occur?</summary><div class="ans"><p>When you change metadata a class depends on (e.g., a referenced field or a called class), the class's compiled bytecode is marked invalid. Salesforce doesn't recompile everything immediately — it recompiles the invalidated class on its next execution. That first run is slightly slower; subsequent runs use the fresh bytecode.</p></div></details>
+        <details><summary><span class="q">Q</span>Why does each Apex class have an API version, and how does it relate to compilation?</summary><div class="ans"><p>The API version pins the class to a specific release's behavior. The compiler and runtime honor that version, so code keeps behaving consistently even when Salesforce upgrades the shared platform three times a year. It's the compile-time mechanism behind "customizations survive upgrades."</p></div></details>
+        <details><summary><span class="q">Q</span>What causes "Method too large," and how do you fix it?</summary><div class="ans"><p>A single method compiling to more than 65,535 bytecode units — a compile-time limit, not a governor limit. Fix by decomposing into smaller methods and moving large inline data into Custom Metadata or static resources.</p></div></details>
+      </div>
+
+      <h3>Senior / Architect</h3>
+      <div class="faq">
+        <details><summary><span class="q">Q</span>How does compilation influence your deployment and code-organization strategy?</summary><div class="ans"><p>Deployments compile all incoming Apex and fail atomically if any class doesn't compile, so I enforce validation-only deploys and CI compile gates, deploy complete interdependent sets, keep classes modular to reduce all-or-nothing risk, isolate volatile dependencies behind interfaces to shrink recompilation blast radius, externalize config/data to Custom Metadata to keep bytecode small and avoid deploy-to-change, and govern the org-wide 6 MB code budget and API-versioning policy.</p></div></details>
+        <details><summary><span class="q">Q</span>Explain compilation's security properties.</summary><div class="ans"><p>All executable Apex must pass the compiler, and there's no eval, so string-to-code injection is impossible. The dependency graph prevents changes that would break references (integrity). Strong typing eliminates type-confusion bugs before runtime. Managed packages ship compiled bytecode, protecting source IP. Compilation secures structure, references, and the boundary of what can run — but not CRUD/FLS/sharing or behavior, which remain the developer's responsibility.</p></div></details>
+        <details><summary><span class="q">Q</span>How do you safely deprecate a heavily-referenced field given the dependency graph?</summary><div class="ans"><p>You can't just delete it. Sequence it: identify all references via dependency views, migrate or remove each reference (updating Apex, flows, formulas, layouts) so everything recompiles cleanly without the field, deploy those changes, and only then delete the field. Interfaces and dynamic references reduce how many places need touching.</p></div></details>
+        <details><summary><span class="q">Q</span>Why prefer Custom Metadata over compiling configuration into Apex?</summary><div class="ans"><p>Compiled-in config bloats bytecode (toward size limits and the 6 MB budget), makes every change a code deployment, and widens recompilation impact. Custom Metadata lets admins change configuration without a deploy, keeps classes small, and decouples behavior from configuration — a cleaner, lower-risk architecture.</p></div></details>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 13 ===== -->
+    <section class="phase" id="p13">
+      <div class="phase-head"><span class="phase-num">P13</span>
+        <div><h2>Real Project Scenarios</h2><div class="sub">Compilation-driven decisions you'll actually make on a delivery.</div></div>
+      </div>
+
+      <h3>Scenario A — "The production deploy failed at 90%"</h3>
+      <p><strong>Situation:</strong> A big release rolls back near the end because one class references a method deleted in a refactor. <strong>Why:</strong> deployment compiles all Apex and fails atomically. <strong>Architect move:</strong> run a validation-only (check-only) deployment first to catch it safely, include the full interdependent set so everything compiles together, and add a CI gate that compiles on every pull request. The all-or-nothing compile is a feature — lean on validation to make it painless.</p>
+
+      <h3>Scenario B — "We need to remove a legacy field but it's everywhere"</h3>
+      <p><strong>Situation:</strong> A field must go, but dozens of classes, flows, and layouts reference it. <strong>Why deletion is blocked:</strong> the compile-time dependency graph. <strong>Architect move:</strong> use dependency views to enumerate references, migrate each (Apex/flows/formulas) so they compile without the field, deploy those, then delete. Consider hiding such volatile fields behind an interface/service next time so future removals touch one place.</p>
+
+      <h3>Scenario C — "A generated class won't save: Method too large"</h3>
+      <p><strong>Situation:</strong> A code-gen step emits a class with a massive method and the save fails. <strong>Why:</strong> the 65,535-unit per-method bytecode ceiling. <strong>Architect move:</strong> split the method, and better, move the embedded data into Custom Metadata or a static resource so it isn't compiled at all — smaller bytecode, editable without deploys, and no size risk.</p>
+
+      <h3>Scenario D — "One class behaves differently after the release"</h3>
+      <p><strong>Situation:</strong> Post-upgrade, a single class changed behavior while everything else is stable. <strong>Why:</strong> that class had been bumped to a newer API version that altered a method's semantics; the rest stayed pinned. <strong>Architect move:</strong> establish an API-versioning policy, review version bumps as deliberate changes, and always test against the pre-release. API pinning is precisely why the blast radius was one class, not the whole org.</p>
+
+      <div class="call arch">
+        <div class="ct">✓ The throughline</div>
+        <p>Each scenario is the compile step asserting a rule: all-or-nothing deploys (A), the dependency graph (B), size ceilings (C), and API-version pinning (D). Design your process and architecture <em>around</em> these — validation deploys, dependency mapping, externalized config, and a versioning policy — and compilation stops being a source of surprises.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 14 ===== -->
+    <section class="phase" id="p14">
+      <div class="phase-head"><span class="phase-num">P14</span>
+        <div><h2>Best Practices (and the "Why")</h2><div class="sub">Each rule traces to a compilation property it works with.</div></div>
+      </div>
+      <div class="tbl"><table>
+        <thead><tr><th>Practice</th><th>Why it follows from how compilation works</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Keep methods small and cohesive</strong></td><td>Avoids the 65,535-unit "method too large" ceiling and keeps bytecode lean; also better design.</td></tr>
+          <tr><td><strong>Externalize config/data to Custom Metadata</strong></td><td>Keeps it out of compiled bytecode, avoids size limits and the 6 MB org budget, and lets admins change it without a deploy.</td></tr>
+          <tr><td><strong>Run validation-only (check-only) deployments</strong></td><td>Deploys compile all Apex atomically; validating first surfaces compile failures without committing.</td></tr>
+          <tr><td><strong>Add a CI gate that compiles on every change</strong></td><td>Catches compile errors at the pull-request stage, not during a production deploy.</td></tr>
+          <tr><td><strong>Deploy complete, interdependent sets</strong></td><td>All-or-nothing compilation means a partial set referencing missing members fails the whole deploy.</td></tr>
+          <tr><td><strong>Isolate volatile references behind interfaces</strong></td><td>Shrinks the recompilation blast radius and the number of places a schema change touches.</td></tr>
+          <tr><td><strong>Use dynamic Apex/describe for optional references</strong></td><td>Avoids hard compile-time dependencies on metadata that may not exist in every org.</td></tr>
+          <tr><td><strong>Map dependencies before deleting/renaming metadata</strong></td><td>The compile-time dependency graph blocks changes; know every reference first.</td></tr>
+          <tr><td><strong>Adopt an explicit API-versioning policy</strong></td><td>Version bumps change behavior; deliberate, tested bumps keep upgrades predictable.</td></tr>
+          <tr><td><strong>Remove dead code</strong></td><td>Unused Apex still creates dependencies (locking schema) and consumes the 6 MB budget.</td></tr>
+          <tr><td><strong>Don't equate "compiles" with "works"</strong></td><td>Compilation checks structure/references only; behavior needs tests and ≥75% coverage to deploy.</td></tr>
+          <tr><td><strong>Test after any API-version change or dependency edit</strong></td><td>Lazy recompilation and version semantics can shift behavior; verify it.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ===== PHASE 15 ===== -->
+    <section class="phase" id="p15">
+      <div class="phase-head"><span class="phase-num">P15</span>
+        <div><h2>Hidden Details &amp; Traps</h2><div class="sub">The non-obvious truths that catch even experienced developers.</div></div>
+      </div>
+
+      <div class="call trap">
+        <div class="ct">✖ Trap 1 — "It compiled, so it works"</div>
+        <p>Compilation proves structure and references are valid — nothing about behavior. Null pointers, governor limits, wrong logic, and DML failures all compile perfectly and only appear at runtime. Compiling is necessary, never sufficient; that's why tests exist.</p>
+      </div>
+      <div class="call trap">
+        <div class="ct">✖ Trap 2 — Compilation happens at save, not run</div>
+        <p>Developers coming from interpreted languages expect errors at runtime. In Apex, structural/reference errors are caught at save and <em>block</em> it. You never ship a class with a missing method or unknown field — the platform won't store it.</p>
+      </div>
+      <div class="call trap">
+        <div class="ct">✖ Trap 3 — The first run after a change can be slower</div>
+        <p>Changing referenced metadata invalidates dependent classes, which recompile <em>lazily</em> on their next execution. That one run pays the recompile cost. It's not a bug or a performance regression — just the lazy-recompilation model. Warm critical paths after big changes if latency matters.</p>
+      </div>
+      <div class="call trap">
+        <div class="ct">✖ Trap 4 — Data hardcoded in Apex is compiled-in</div>
+        <p>Large inline maps/lists become bytecode. They push methods toward "too large," eat the 6 MB org budget, and turn every data tweak into a code deployment. Configuration and data belong in Custom Metadata or static resources, not compiled into logic.</p>
+      </div>
+      <div class="call trap">
+        <div class="ct">✖ Trap 5 — Renaming a field's API name breaks Apex</div>
+        <p>The compiler binds to <em>API names</em>, not labels. Changing a field's API name (or an object's) invalidates every Apex reference to it, forcing edits/recompiles. Labels are safe to change; API names are load-bearing for compilation.</p>
+      </div>
+      <div class="call trap">
+        <div class="ct">✖ Trap 6 — There is no eval; dynamic ≠ compiling new code</div>
+        <p>Apex can't turn a runtime string into new executable Apex — there's no <code class="inline">eval()</code>. Dynamic SOQL and dynamic describe exist, but they query/inspect; they don't compile-and-run new logic. This is a deliberate security boundary, and it means you can't "generate and execute" arbitrary Apex at runtime.</p>
+      </div>
+      <div class="call note">
+        <div class="ct">● Subtle but useful</div>
+        <p>The compiler's symbol table is exposed via the Tooling API (<code class="inline">SymbolTable</code>) — it's how IDEs offer autocomplete and how tools analyze dependencies. The same compile-time understanding that blocks your bad save also powers the developer tooling that helps you avoid it.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 16 ===== -->
+    <section class="phase" id="p16">
+      <div class="phase-head"><span class="phase-num">P16</span>
+        <div><h2>50 Frequently Asked Questions</h2><div class="sub">Rapid-fire clarifications. Click any to expand.</div></div>
+      </div>
+      <div class="faq">
+        <details><summary><span class="q">01</span>Is Apex compiled or interpreted?</summary><div class="ans"><p>Compiled — to bytecode at save/deploy time; the runtime then executes that bytecode.</p></div></details>
+        <details><summary><span class="q">02</span>When exactly does Apex compile?</summary><div class="ans"><p>When you save a class in a dev org/sandbox, or when you deploy Apex to any org. Not at runtime.</p></div></details>
+        <details><summary><span class="q">03</span>What is bytecode?</summary><div class="ans"><p>A compact set of low-level instructions the Apex runtime engine can execute, produced from your source.</p></div></details>
+        <details><summary><span class="q">04</span>Where is compiled Apex stored?</summary><div class="ans"><p>As metadata inside your org (along with the source and symbol/dependency info), in the shared multi-tenant database.</p></div></details>
+        <details><summary><span class="q">05</span>What executes the bytecode?</summary><div class="ans"><p>The Apex runtime engine, on Salesforce's application servers, with governor-limit counters instrumented.</p></div></details>
+        <details><summary><span class="q">06</span>Can I save code that doesn't compile?</summary><div class="ans"><p>No — a failed compile blocks the save and stores nothing.</p></div></details>
+        <details><summary><span class="q">07</span>What are the compiler stages?</summary><div class="ans"><p>Lexical analysis (tokenizing), parsing (syntax tree), semantic analysis (types + reference resolution), bytecode generation, storage.</p></div></details>
+        <details><summary><span class="q">08</span>What's a compile-time error?</summary><div class="ans"><p>Syntax errors, unresolved names, type mismatches, missing fields/objects, unimplemented interfaces, "method too large" — all caught at save.</p></div></details>
+        <details><summary><span class="q">09</span>What's a runtime error?</summary><div class="ans"><p>NullPointerException, governor LimitException, DmlException, QueryException, cast errors — only occur when code runs.</p></div></details>
+        <details><summary><span class="q">10</span>Does compiling mean my code is correct?</summary><div class="ans"><p>No. It means structure and references are valid. Behavior correctness needs tests.</p></div></details>
+        <details><summary><span class="q">11</span>Why can't I delete a referenced field?</summary><div class="ans"><p>The compiler recorded a dependency on it; Salesforce blocks changes that would break references.</p></div></details>
+        <details><summary><span class="q">12</span>What is the dependency graph?</summary><div class="ans"><p>The record of what each class references (objects, fields, methods, classes), built during semantic analysis and used for integrity and recompilation.</p></div></details>
+        <details><summary><span class="q">13</span>What is lazy recompilation?</summary><div class="ans"><p>After a dependency changes, invalidated classes recompile on their next execution rather than all at once.</p></div></details>
+        <details><summary><span class="q">14</span>Why is the first run after a change slower?</summary><div class="ans"><p>That run performs the lazy recompilation of the invalidated class; later runs use the fresh bytecode.</p></div></details>
+        <details><summary><span class="q">15</span>What is the API version on a class?</summary><div class="ans"><p>A pin to a specific release's behavior, honored by the compiler and runtime so upgrades don't change your code's semantics.</p></div></details>
+        <details><summary><span class="q">16</span>How do platform upgrades avoid breaking my code?</summary><div class="ans"><p>API-version pinning keeps each class behaving as its version specifies even after the shared platform upgrades.</p></div></details>
+        <details><summary><span class="q">17</span>Can I edit Apex in production?</summary><div class="ans"><p>Not directly by default; production Apex arrives via deployment, which compiles it.</p></div></details>
+        <details><summary><span class="q">18</span>What happens on deployment?</summary><div class="ans"><p>All incoming Apex is compiled (and tests run for production); if any class fails to compile, the whole deployment fails and rolls back.</p></div></details>
+        <details><summary><span class="q">19</span>What's a validation-only deployment?</summary><div class="ans"><p>A check-only deploy that compiles and runs tests without committing — used to catch failures safely.</p></div></details>
+        <details><summary><span class="q">20</span>Is test coverage checked at compile time?</summary><div class="ans"><p>No — coverage (≥75%) is a deployment gate for production, separate from compilation.</p></div></details>
+        <details><summary><span class="q">21</span>What causes "Method too large"?</summary><div class="ans"><p>A single method compiling to more than 65,535 bytecode units. Decompose it.</p></div></details>
+        <details><summary><span class="q">22</span>What's the org-wide Apex code limit?</summary><div class="ans"><p>6 MB of Apex across all classes and triggers, excluding managed packages and certain test code.</p></div></details>
+        <details><summary><span class="q">23</span>Do managed packages expose source?</summary><div class="ans"><p>No — they distribute compiled bytecode; subscribers generally can't view the source.</p></div></details>
+        <details><summary><span class="q">24</span>Does managed-package code count against my 6 MB?</summary><div class="ans"><p>No — managed-package code is excluded from your org's Apex code limit.</p></div></details>
+        <details><summary><span class="q">25</span>Is Apex strongly typed?</summary><div class="ans"><p>Yes — type mismatches (e.g., String to Integer) are caught at compile time.</p></div></details>
+        <details><summary><span class="q">26</span>Does renaming a field label break Apex?</summary><div class="ans"><p>No — labels are cosmetic. Renaming the field's API name does break references.</p></div></details>
+        <details><summary><span class="q">27</span>Is there an eval() in Apex?</summary><div class="ans"><p>No. You cannot compile and execute arbitrary code from a runtime string — a deliberate security boundary.</p></div></details>
+        <details><summary><span class="q">28</span>What about dynamic SOQL and describe?</summary><div class="ans"><p>They let you build queries/inspect schema at runtime, but they don't create new executable Apex; dynamic SOQL must still be written safely.</p></div></details>
+        <details><summary><span class="q">29</span>Do triggers compile with their handler classes?</summary><div class="ans"><p>Yes — a trigger and any class it calls must all compile; deploy them together.</p></div></details>
+        <details><summary><span class="q">30</span>Why did a deploy fail even though my class compiles locally?</summary><div class="ans"><p>The target org's metadata differs; a reference valid locally may be unresolved there. Validate against the target.</p></div></details>
+        <details><summary><span class="q">31</span>How do I find what references a field before deleting it?</summary><div class="ans"><p>Use Setup dependency views ("Where is this used?") or the Tooling API to enumerate references.</p></div></details>
+        <details><summary><span class="q">32</span>What is the SymbolTable?</summary><div class="ans"><p>Compiler-produced symbol information (types, members, references) exposed via the Tooling API; IDEs use it for autocomplete/analysis.</p></div></details>
+        <details><summary><span class="q">33</span>Can a class compile but fail its tests?</summary><div class="ans"><p>Absolutely — compiling checks shape; tests check behavior. They're independent.</p></div></details>
+        <details><summary><span class="q">34</span>How do I avoid compiling large data into code?</summary><div class="ans"><p>Store it as Custom Metadata records or a static resource and read it at runtime instead of hardcoding.</p></div></details>
+        <details><summary><span class="q">35</span>What's "Code too large"?</summary><div class="ans"><p>A class/trigger whose compiled bytecode exceeds the allowed size; refactor and externalize data.</p></div></details>
+        <details><summary><span class="q">36</span>Does changing one class recompile others?</summary><div class="ans"><p>It can invalidate dependents, which then recompile lazily on next execution.</p></div></details>
+        <details><summary><span class="q">37</span>How do interfaces affect compilation?</summary><div class="ans"><p>A class must implement all interface methods to compile; interfaces also help isolate volatile dependencies.</p></div></details>
+        <details><summary><span class="q">38</span>Why prefer interfaces for volatile references?</summary><div class="ans"><p>They confine schema-change impact to one adapter/implementation instead of many classes, shrinking recompilation blast radius.</p></div></details>
+        <details><summary><span class="q">39</span>Is compilation per-org?</summary><div class="ans"><p>Yes — bytecode is stored per-org as metadata, resolved against that org's schema.</p></div></details>
+        <details><summary><span class="q">40</span>Does compilation enforce CRUD/FLS/sharing?</summary><div class="ans"><p>No — that's the developer's responsibility in Apex (Lesson 02). Compilation checks structure/references only.</p></div></details>
+        <details><summary><span class="q">41</span>What's the relationship between compilation and governor limits?</summary><div class="ans"><p>The runtime instruments the compiled bytecode so limit counters tick during execution; compilation produces what's governed.</p></div></details>
+        <details><summary><span class="q">42</span>Can I see the bytecode?</summary><div class="ans"><p>No — the bytecode is internal; you work with source and the Tooling API's symbol information.</p></div></details>
+        <details><summary><span class="q">43</span>Why do teams use CI to compile?</summary><div class="ans"><p>To catch compile errors at the pull-request stage rather than during a risky production deployment.</p></div></details>
+        <details><summary><span class="q">44</span>What happens if two classes reference each other?</summary><div class="ans"><p>Mutual references compile fine as long as both resolve; deploy them together as one set.</p></div></details>
+        <details><summary><span class="q">45</span>Does bumping API version require testing?</summary><div class="ans"><p>Yes — version changes can alter behavior; always test after a bump.</p></div></details>
+        <details><summary><span class="q">46</span>How do I safely deprecate a field?</summary><div class="ans"><p>Enumerate references, migrate/remove each so code compiles without it, deploy, then delete the field.</p></div></details>
+        <details><summary><span class="q">47</span>Why did my org's deploy get slower as it grew?</summary><div class="ans"><p>More Apex means more to compile and more dependencies to resolve; modularize and remove dead code.</p></div></details>
+        <details><summary><span class="q">48</span>Is compilation a security feature?</summary><div class="ans"><p>Partly — no eval (no code injection), enforced references (integrity), strong typing, and source protection for packages.</p></div></details>
+        <details><summary><span class="q">49</span>What single idea captures this lesson?</summary><div class="ans"><p>"Compile early at save, store the bytecode as metadata, execute it later." From that, everything follows.</p></div></details>
+        <details><summary><span class="q">50</span>How does this connect to the other lessons?</summary><div class="ans"><p>Compiled bytecode <em>is</em> metadata (Lesson 02); the runtime governs that bytecode with limits (Lesson 03); and it executes within an execution context (Lesson 05).</p></div></details>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 17 ===== -->
+    <section class="phase" id="p17">
+      <div class="phase-head"><span class="phase-num">P17</span>
+        <div><h2>Knowledge Check</h2><div class="sub">20 MCQ · 10 coding · 10 scenario · 5 debugging · 5 architecture. Attempt first — solutions are hidden until you click.</div></div>
+      </div>
+
+      <h3>Part A — 20 Multiple Choice</h3>
+      <div class="faq">
+        <details><summary><span class="q">MCQ 01</span>Apex is: (a) interpreted at runtime (b) compiled at save/deploy time (c) never compiled (d) compiled on every execution</summary><div class="ans"><p><strong>(b).</strong> Compiled to bytecode when saved/deployed.</p></div></details>
+        <details><summary><span class="q">MCQ 02</span>The output of Apex compilation is: (a) machine code for your CPU (b) bytecode (c) an interpreted script (d) HTML</summary><div class="ans"><p><strong>(b).</strong> Bytecode the runtime engine executes.</p></div></details>
+        <details><summary><span class="q">MCQ 03</span>Compiled Apex is stored: (a) on your laptop (b) as metadata in your org (c) in a text file (d) nowhere</summary><div class="ans"><p><strong>(b).</strong> As metadata, with source and symbols.</p></div></details>
+        <details><summary><span class="q">MCQ 04</span>If code doesn't compile you: (a) can still save it (b) cannot save it (c) save it as draft (d) get a warning only</summary><div class="ans"><p><strong>(b).</strong> A failed compile blocks the save.</p></div></details>
+        <details><summary><span class="q">MCQ 05</span>A missing semicolon is caught during: (a) parsing (b) runtime (c) testing (d) deployment tests</summary><div class="ans"><p><strong>(a).</strong> Syntax/parse stage, at compile time.</p></div></details>
+        <details><summary><span class="q">MCQ 06</span>Referencing a non-existent field is caught during: (a) runtime (b) semantic analysis (c) execution (d) never</summary><div class="ans"><p><strong>(b).</strong> Semantic analysis resolves references against metadata.</p></div></details>
+        <details><summary><span class="q">MCQ 07</span>A NullPointerException is a: (a) compile-time error (b) runtime error (c) syntax error (d) deployment error</summary><div class="ans"><p><strong>(b).</strong> It only occurs when the code runs.</p></div></details>
+        <details><summary><span class="q">MCQ 08</span>"It compiles" means: (a) it's correct (b) structure/references are valid (c) tests pass (d) it's deployed</summary><div class="ans"><p><strong>(b).</strong> Shape is valid; behavior is unverified.</p></div></details>
+        <details><summary><span class="q">MCQ 09</span>You can't delete a field referenced by Apex because of: (a) storage limits (b) the compile-time dependency graph (c) sharing rules (d) API limits</summary><div class="ans"><p><strong>(b).</strong> Dependencies recorded at compile time block it.</p></div></details>
+        <details><summary><span class="q">MCQ 10</span>Lazy recompilation happens: (a) every night (b) on the next execution after a dependency changes (c) never (d) at save only</summary><div class="ans"><p><strong>(b).</strong> Invalidated classes recompile on next run.</p></div></details>
+        <details><summary><span class="q">MCQ 11</span>An Apex class's API version: (a) is cosmetic (b) pins its behavior across upgrades (c) sets governor limits (d) controls sharing</summary><div class="ans"><p><strong>(b).</strong> The compiler/runtime honor it for backward compatibility.</p></div></details>
+        <details><summary><span class="q">MCQ 12</span>"Method too large" is a: (a) runtime limit (b) compile-time bytecode limit (65,535) (c) heap limit (d) SOQL limit</summary><div class="ans"><p><strong>(b).</strong> Per-method compiled size ceiling.</p></div></details>
+        <details><summary><span class="q">MCQ 13</span>The org-wide Apex code limit is: (a) 3 KB (b) 6 MB (excludes managed packages) (c) unlimited (d) 50 MB</summary><div class="ans"><p><strong>(b).</strong> 6 MB, excluding managed-package code.</p></div></details>
+        <details><summary><span class="q">MCQ 14</span>Managed packages distribute: (a) source code (b) compiled bytecode (c) documentation only (d) nothing</summary><div class="ans"><p><strong>(b).</strong> Bytecode, protecting the ISV's source.</p></div></details>
+        <details><summary><span class="q">MCQ 15</span>A production deployment with one non-compiling class: (a) deploys the rest (b) fails entirely and rolls back (c) warns only (d) skips that class</summary><div class="ans"><p><strong>(b).</strong> All-or-nothing compile gate.</p></div></details>
+        <details><summary><span class="q">MCQ 16</span>Apex is: (a) weakly typed (b) strongly typed (c) untyped (d) dynamically typed only</summary><div class="ans"><p><strong>(b).</strong> Type errors are caught at compile time.</p></div></details>
+        <details><summary><span class="q">MCQ 17</span>Renaming a field's API name: (a) is safe for Apex (b) breaks Apex references (c) only affects labels (d) recompiles nothing</summary><div class="ans"><p><strong>(b).</strong> The compiler binds to API names.</p></div></details>
+        <details><summary><span class="q">MCQ 18</span>Apex has: (a) an eval() for runtime code (b) no eval — no string-to-code execution (c) unlimited dynamic code (d) a compiler at runtime</summary><div class="ans"><p><strong>(b).</strong> No eval; a deliberate security boundary.</p></div></details>
+        <details><summary><span class="q">MCQ 19</span>Test coverage (≥75%) is: (a) a compile check (b) a deployment gate (c) a runtime limit (d) irrelevant</summary><div class="ans"><p><strong>(b).</strong> Separate from compilation; required for production deploys.</p></div></details>
+        <details><summary><span class="q">MCQ 20</span>The best way to catch compile errors early is: (a) test in production (b) a CI/validation-only deploy (c) ignore them (d) raise API version</summary><div class="ans"><p><strong>(b).</strong> Validation-only/CI compiles without committing.</p></div></details>
+      </div>
+
+      <h3>Part B — 10 Coding Questions</h3>
+      <div class="faq">
+        <details><summary><span class="q">CODE 01</span>Identify which of these fail at compile: (i) <code>Integer n = 'x';</code> (ii) <code>a.Fake__c = 1;</code> (iii) <code>obj.Name</code> where obj is null.</summary><div class="ans"><p>(i) type mismatch and (ii) unknown field fail at <em>compile</em>. (iii) compiles fine and throws a NullPointerException at <em>runtime</em>.</p></div></details>
+        <details><summary><span class="q">CODE 02</span>Refactor a 70,000-unit method that fails "Method too large."</summary><div class="ans"><p>Split it into several smaller private methods, and move any large inline data into Custom Metadata or a static resource so it isn't compiled into the method.</p></div></details>
+        <details><summary><span class="q">CODE 03</span>Move a hardcoded code→label map out of Apex.</summary><div class="ans"><p>Create a Custom Metadata type, add records, and read via <code>MyType__mdt.getInstance(key)</code> instead of building a Map in code.</p></div></details>
+        <details><summary><span class="q">CODE 04</span>Reference a field that may not exist in every org, safely.</summary><div class="ans"><p>Use dynamic describe (<code>Schema.getGlobalDescribe()</code> / <code>getDescribe().fields.getMap()</code>) and dynamic SOQL rather than a static compile-time reference.</p></div></details>
+        <details><summary><span class="q">CODE 05</span>Ensure a class implementing an interface compiles.</summary><div class="ans"><p>Implement every method declared by the interface with matching signatures; otherwise the compiler rejects the class.</p></div></details>
+        <details><summary><span class="q">CODE 06</span>Isolate a volatile SObject reference behind an interface.</summary><div class="ans"><p>Define an interface for the operation and put the concrete SObject reference in a single implementing class, so a schema change touches only that adapter.</p></div></details>
+        <details><summary><span class="q">CODE 07</span>Write a build step that compiles without committing.</summary><div class="ans"><p>Run a check-only (validation) deployment (e.g., via SFDX/Metadata API) in CI so compile/test failures fail the build early.</p></div></details>
+        <details><summary><span class="q">CODE 08</span>Given a trigger that calls a handler class, what must you deploy?</summary><div class="ans"><p>Both — the trigger and its handler class (and any other referenced classes) must compile together, so deploy the complete set.</p></div></details>
+        <details><summary><span class="q">CODE 09</span>Prevent a data change from requiring a code deploy.</summary><div class="ans"><p>Store the data as Custom Metadata / Custom Settings and read at runtime, so admins update it without recompiling/deploying Apex.</p></div></details>
+        <details><summary><span class="q">CODE 10</span>Decide whether a failing symbol is compile or runtime.</summary><div class="ans"><p>If it's an unknown name/type/field/syntax → compile-time (blocks save). If it's null/limit/DML/cast at execution → runtime.</p></div></details>
+      </div>
+
+      <h3>Part C — 10 Scenario Questions</h3>
+      <div class="faq">
+        <details><summary><span class="q">SCEN 01</span>A production deploy fails at 90% on one class. Cause &amp; prevention?</summary><div class="ans"><p>All-or-nothing compile; one unresolved reference failed the whole deploy. Prevent with validation-only deploys and CI compile gates; deploy complete sets.</p></div></details>
+        <details><summary><span class="q">SCEN 02</span>You must delete a field referenced in 40 places. Approach?</summary><div class="ans"><p>Enumerate references via dependency views, migrate/remove each so code compiles without it, deploy, then delete the field.</p></div></details>
+        <details><summary><span class="q">SCEN 03</span>A generated class won't save: "Method too large." Fix?</summary><div class="ans"><p>Decompose the method and move embedded data to Custom Metadata/static resource so it isn't compiled inline.</p></div></details>
+        <details><summary><span class="q">SCEN 04</span>One class behaves differently after a release. Why?</summary><div class="ans"><p>Its API version was bumped, changing behavior, while others stayed pinned. Adopt a versioning policy and test against pre-release.</p></div></details>
+        <details><summary><span class="q">SCEN 05</span>A class compiles in the sandbox but the deploy to another org fails. Why?</summary><div class="ans"><p>Target-org metadata differs; a reference valid in the sandbox doesn't resolve there. Validate against the target org.</p></div></details>
+        <details><summary><span class="q">SCEN 06</span>The first invocation after a schema change is slow. Explanation?</summary><div class="ans"><p>Lazy recompilation of the invalidated class on its first run; later runs are fast. Warm critical paths if needed.</p></div></details>
+        <details><summary><span class="q">SCEN 07</span>An admin changed a field label and feared breaking Apex. Reassure?</summary><div class="ans"><p>Labels are cosmetic — Apex binds to API names, so a label change doesn't affect compilation. Only API-name changes break references.</p></div></details>
+        <details><summary><span class="q">SCEN 08</span>Your org is nearing the 6 MB Apex code limit. Strategy?</summary><div class="ans"><p>Remove dead code, externalize hardcoded data/config to Custom Metadata, and modularize; managed-package code doesn't count.</p></div></details>
+        <details><summary><span class="q">SCEN 09</span>A teammate says "it compiled so we're done." Response?</summary><div class="ans"><p>Compiling only validates structure/references. Behavior needs unit tests (and ≥75% coverage to deploy). Compile is necessary, not sufficient.</p></div></details>
+        <details><summary><span class="q">SCEN 10</span>You want to protect proprietary algorithm source when distributing. How?</summary><div class="ans"><p>Ship a managed package — subscribers get compiled bytecode, not source, while it runs under your namespace.</p></div></details>
+      </div>
+
+      <h3>Part D — 5 Debugging Questions</h3>
+      <div class="faq">
+        <details><summary><span class="q">DEBUG 01</span><code>Variable does not exist: acct</code>. Compile or runtime? Fix?</summary><div class="ans"><p>Compile-time (semantic). Check the declaration, scope, and spelling; ensure it's defined before use.</p></div></details>
+        <details><summary><span class="q">DEBUG 02</span><code>Illegal assignment from String to Integer</code>. Approach?</summary><div class="ans"><p>Compile-time type mismatch. Fix the variable type or convert explicitly (e.g., <code>Integer.valueOf(str)</code>).</p></div></details>
+        <details><summary><span class="q">DEBUG 03</span>A deployment says a class is invalid and needs recompilation. Why?</summary><div class="ans"><p>A referenced class/field changed, invalidating it. Deploy the whole dependency chain together so everything compiles.</p></div></details>
+        <details><summary><span class="q">DEBUG 04</span><code>Method too large</code> on save. What now?</summary><div class="ans"><p>Split the method; externalize inline data. It's a compile-time bytecode-size limit, not a runtime setting.</p></div></details>
+        <details><summary><span class="q">DEBUG 05</span>Code compiles but throws at runtime only under load. Compile issue?</summary><div class="ans"><p>No — that's a runtime concern (likely a governor limit or null). Compilation validated structure; use debug logs and Lesson 03 techniques.</p></div></details>
+      </div>
+
+      <h3>Part E — 5 Architecture Questions</h3>
+      <div class="faq">
+        <details><summary><span class="q">ARCH 01</span>How does compilation shape your deployment strategy?</summary><div class="ans"><p>Validation-only deploys and CI compile gates, complete interdependent sets, modular units to reduce all-or-nothing risk, and a versioning policy — because deploys compile atomically.</p></div></details>
+        <details><summary><span class="q">ARCH 02</span>How do you minimize recompilation blast radius?</summary><div class="ans"><p>Isolate volatile references behind interfaces, externalize config to Custom Metadata, use dynamic references for optional metadata, and keep coupling low.</p></div></details>
+        <details><summary><span class="q">ARCH 03</span>Design a safe field-deprecation process.</summary><div class="ans"><p>Map references, migrate/remove each so code compiles without the field, deploy those changes, then delete — leveraging interfaces to limit touch points.</p></div></details>
+        <details><summary><span class="q">ARCH 04</span>Explain compilation's security guarantees and non-guarantees.</summary><div class="ans"><p>Guarantees: no eval/code injection, enforced references (integrity), strong typing, source protection for packages. Non-guarantees: CRUD/FLS/sharing and behavior — those are on the developer/tests.</p></div></details>
+        <details><summary><span class="q">ARCH 05</span>Why externalize configuration instead of compiling it in?</summary><div class="ans"><p>Smaller bytecode (size limits, 6 MB budget), change-without-deploy for admins, and decoupled behavior/config — lower risk and more maintainable.</p></div></details>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 18 ===== -->
+    <section class="phase" id="p18">
+      <div class="phase-head"><span class="phase-num">P18</span>
+        <div><h2>Progressive Hands-On Exercises</h2><div class="sub">Do these in a Developer/Scratch org. Each makes the compile boundary tangible.</div></div>
+      </div>
+
+      <h4>Level 1 — Feel the save-time compile</h4>
+      <ol>
+        <li>In the Developer Console, type a class with a deliberate type mismatch and try to save. Read the compile error and note the save is refused.</li>
+        <li>Fix it and save successfully — you just watched compilation gate storage.</li>
+      </ol>
+
+      <h4>Level 2 — Compile vs. runtime</h4>
+      <ol>
+        <li>Write a method that dereferences a null (<code class="inline">Account a = null; a.Name;</code>). Confirm it <em>saves</em> (compiles) but throws at runtime when executed in Anonymous Apex.</li>
+        <li>Now introduce an unknown field and confirm it won't save at all. Contrast the two failure moments.</li>
+      </ol>
+
+      <h4>Level 3 — The dependency lock</h4>
+      <ol>
+        <li>Create a custom field, reference it in a class, save. Then try to delete the field in Setup and read the "referenced by Apex" block.</li>
+        <li>Remove the reference from the class, save, and confirm the field now deletes.</li>
+      </ol>
+
+      <h4>Level 4 — Externalize to avoid compiling data in</h4>
+      <ol>
+        <li>Write a method with a big inline Map, then move that data into a Custom Metadata type and read it at runtime. Compare class size and note that data changes no longer need a deploy.</li>
+        <li>(Optional) Try to trigger "Method too large" with a very large generated method to see the ceiling.</li>
+      </ol>
+
+      <h4>Level 5 — Validate a deployment</h4>
+      <ol>
+        <li>Using SFDX or a change set, run a <em>validation-only</em> deployment of a set that includes a broken reference; watch it fail the whole set without committing.</li>
+        <li>Fix the reference and re-validate to green. You've now practiced the all-or-nothing compile gate safely.</li>
+      </ol>
+
+      <div class="call arch">
+        <div class="ct">✓ Goal of the ladder</div>
+        <p>By Level 5 you've felt the save-time gate, separated compile from runtime errors, experienced the dependency lock, externalized compiled-in data, and validated a deploy — the full practical loop of Apex compilation.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 19 ===== -->
+    <section class="phase" id="p19">
+      <div class="phase-head"><span class="phase-num">P19</span>
+        <div><h2>Revision Notes / Cheat Sheet</h2><div class="sub">The whole lesson, compressed for the night before an interview.</div></div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <h4>The core fact</h4>
+          <p>Apex compiles to <strong>bytecode at save/deploy time</strong>, not at runtime. The bytecode is stored as <strong>metadata</strong> in your org; the runtime engine executes it later.</p>
+        </div>
+        <div class="card">
+          <h4>The pipeline</h4>
+          <p>Lex → parse → <strong>semantic analysis</strong> (types + resolve references against metadata) → bytecode → store. Most errors come from semantic analysis.</p>
+        </div>
+        <div class="card">
+          <h4>Compile vs. runtime</h4>
+          <p>Compile: syntax, unknown symbol, type mismatch, missing field, "method too large." Runtime: null, governor limits, DML, cast. Compile blocks the save; runtime rolls back the txn.</p>
+        </div>
+        <div class="card">
+          <h4>Dependency graph</h4>
+          <p>The compiler records what each class references. That's why you <strong>can't delete a referenced field</strong> and why schema changes force lazy recompiles.</p>
+        </div>
+        <div class="card">
+          <h4>Lazy recompilation</h4>
+          <p>Change a dependency → dependents flagged invalid → recompiled on <strong>next execution</strong> (that run is slightly slower). Later runs are fast.</p>
+        </div>
+        <div class="card">
+          <h4>API version pinning</h4>
+          <p>Each class is pinned to an API version, so it behaves consistently across the 3×/year upgrades. Bumping versions can change behavior — test it.</p>
+        </div>
+        <div class="card">
+          <h4>Size ceilings</h4>
+          <p>Method ≤ <strong>65,535</strong> bytecode units; org Apex ≤ <strong>6 MB</strong> (excludes managed packages). Externalize data to stay small.</p>
+        </div>
+        <div class="card">
+          <h4>Deploy &amp; security</h4>
+          <p>Deploys compile <strong>all-or-nothing</strong>; validate first. No <strong>eval</strong> (no code injection); managed packages ship bytecode (source protection); strong typing catches bugs early.</p>
+        </div>
+      </div>
+
+      <div class="call why">
+        <div class="ct">◆ One-line memory hook</div>
+        <p><strong>"Translate once at save, store the bytecode as metadata, run it later — and it won't even save if it doesn't compile."</strong> From that, re-derive dependency locks, recompilation, versioning, and the compile-vs-runtime split.</p>
+      </div>
+
+      <div class="chips">
+        <span class="chip"><b>Save-time</b> compile</span>
+        <span class="chip"><b>Bytecode</b> output</span>
+        <span class="chip"><b>Metadata</b> storage</span>
+        <span class="chip"><b>Semantic</b> = most errors</span>
+        <span class="chip"><b>Dependency</b> lock</span>
+        <span class="chip"><b>Lazy</b> recompile</span>
+        <span class="chip"><b>API version</b> pin</span>
+        <span class="chip"><b>65,535</b> / <b>6 MB</b></span>
+        <span class="chip"><b>No eval</b></span>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 20 ===== -->
+    <section class="phase" id="p20">
+      <div class="phase-head"><span class="phase-num">P20</span>
+        <div><h2>Connections to Other Topics</h2><div class="sub">How this lesson wires into the rest of the Architect Track.</div></div>
+      </div>
+      <div class="tbl"><table>
+        <thead><tr><th>Topic</th><th>The connection</th></tr></thead>
+        <tbody>
+          <tr><td><strong>← Lesson 02: Multi-tenant Architecture</strong></td><td>Compiled bytecode <em>is</em> metadata, stored per-org exactly like your objects and fields. Compilation is how "code as metadata" actually happens, and API-version pinning is the compile-time half of "customizations survive upgrades."</td></tr>
+          <tr><td><strong>← Lesson 03: Governor Limits</strong></td><td>The runtime instruments the compiled bytecode so the limit counters tick as it executes. Compilation produces exactly what the governor watches.</td></tr>
+          <tr><td><strong>← Lesson 01: What is Apex</strong></td><td>"Compiled to bytecode, runs on Salesforce servers" — this lesson is that clause in full detail.</td></tr>
+          <tr><td><strong>→ Lesson 05: Execution Context</strong></td><td>Once compiled, the bytecode runs inside an execution context (a transaction) — the next lesson explores statics, the limit lifecycle, and async boundaries.</td></tr>
+          <tr><td><strong>Deployment &amp; DevOps (CI/CD)</strong></td><td>Validation-only deploys, compile gates, and the all-or-nothing model shape the entire release pipeline.</td></tr>
+          <tr><td><strong>Custom Metadata &amp; configuration</strong></td><td>Externalizing config keeps it out of bytecode — the practical lever for compile health and change-without-deploy.</td></tr>
+          <tr><td><strong>Managed packages &amp; AppExchange</strong></td><td>Source-protected, distributable Apex exists because code compiles to shippable bytecode.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ===== CAPSTONE ===== -->
+    <section class="phase" id="capstone">
+      <div class="phase-head"><span class="phase-num">★</span>
+        <div><h2>End-of-Topic Capstone</h2><div class="sub">Lock it in before advancing.</div></div>
+      </div>
+
+      <h4>1 · One-paragraph summary</h4>
+      <p>Apex compilation is the process by which Salesforce translates your source code into executable bytecode — and it happens at save or deploy time, not at runtime. The compiler tokenizes, parses, and then semantically analyzes your code, type-checking it and resolving every reference to objects, fields, methods, and classes against your org's metadata; only if all of that succeeds is the resulting bytecode stored as metadata inside your org, alongside the source and a dependency graph. Because compilation is early and strict, broken code cannot be saved, you cannot delete metadata that Apex references, and each class is pinned to an API version so it keeps behaving the same across the platform's three-times-a-year upgrades. When referenced metadata changes, dependent classes recompile lazily on their next run. This model is what makes Apex fast at runtime (the work is already done), safe in a shared environment (no unvetted or injectable code runs), and portable as source-protected managed packages — while leaving behavior correctness and CRUD/FLS/sharing enforcement as the developer's responsibility.</p>
+
+      <h4>2 · The five things you must never forget</h4>
+      <ol>
+        <li>Apex compiles to bytecode at <strong>save/deploy time</strong>; the bytecode is stored as <strong>metadata</strong> and executed later.</li>
+        <li>Compile-time errors (syntax, unknown symbol, type, missing field, "method too large") block the save; runtime errors (null, limits, DML) only appear when the code runs.</li>
+        <li>The compiler builds a <strong>dependency graph</strong> — hence "can't delete referenced field" and lazy recompilation.</li>
+        <li>Each class is pinned to an <strong>API version</strong>, which is how code survives platform upgrades.</li>
+        <li>Compiling checks <strong>structure, not behavior</strong> — tests and coverage are a separate gate.</li>
+      </ol>
+
+      <h4>3 · Self-test (no peeking)</h4>
+      <p>Can you (a) explain when Apex compiles and where the bytecode goes, (b) list the pipeline stages, (c) give two compile-time and two runtime errors, (d) explain the dependency lock and lazy recompilation, and (e) say why API-version pinning matters? If yes, you're ready.</p>
+
+      <h4>4 · Mental model to carry forward</h4>
+      <p><strong>"Translate the book once before printing; store the translation; readers read it instantly — and the printer refuses a manuscript with errors."</strong> Re-derive any rule from this picture.</p>
+
+      <h4>5 · How this changes how you code</h4>
+      <p>You now read a compile error and instantly know it's structural (not behavioral), keep methods small, push data and config out of code into Custom Metadata, map dependencies before deleting metadata, validate deployments before committing, and treat API-version bumps as deliberate, tested changes.</p>
+
+      <h4>6 · Architect-level takeaway</h4>
+      <p>Design so change is cheap to compile and deploy: modular classes, interfaces around volatile references, externalized configuration, a CI compile gate, complete interdependent deploys, and an explicit API-versioning and dead-code policy. Compilation rewards low coupling and punishes monoliths.</p>
+
+      <h4>7 · Common interview trap to avoid</h4>
+      <p>Don't say Apex is interpreted, and don't claim "it compiles" proves correctness. State that compilation is at save time and validates structure/references only — behavior needs tests. That distinction signals real understanding.</p>
+
+      <h4>8 · One-sentence essence</h4>
+      <p><em>Apex compilation turns your source into stored, versioned, dependency-checked bytecode at save time — so bad code can't run, good code runs fast, and the platform can upgrade without breaking you.</em></p>
+
+      <h4>9 · Related topics to learn next</h4>
+      <ol>
+        <li><strong>Apex Execution Context</strong> — how the compiled bytecode actually runs: transactions, statics, and the limit lifecycle.</li>
+        <li><strong>Deployment &amp; DevOps</strong> — validation deploys, CI compile gates, and release pipelines.</li>
+        <li><strong>Custom Metadata &amp; configuration patterns</strong> — keeping config out of compiled code.</li>
+        <li><strong>Managed packages &amp; second-generation packaging</strong> — shipping source-protected, versioned Apex.</li>
+      </ol>
+
+      <hr class="soft">
+      <p style="text-align:center;">When you're ready to continue, just say the words:</p>
+      <p style="text-align:center;"><span class="next-pill">type &nbsp;<b>"Next Topic"</b>&nbsp; → Apex Execution Context</span></p>
+    </section>
+
+  </main>
+</div>
+</div>
+
+<button class="totop" id="totop" aria-label="Back to top">↑</button>
+
+<footer class="footer">
+  <div class="wrap">
+    <span>APEX · ARCHITECT TRACK — Lesson 04: Apex Compilation</span>
+    <span>20 phases complete · say "Next Topic" to advance</span>
+  </div>
+</footer>
+
+<script>
+  var bar = document.getElementById('progress');
+  var toTop = document.getElementById('totop');
+  function onScroll(){
+    var h = document.documentElement;
+    var scrolled = h.scrollTop / (h.scrollHeight - h.clientHeight);
+    bar.style.width = (scrolled*100) + '%';
+    if (h.scrollTop > 600) toTop.classList.add('show'); else toTop.classList.remove('show');
+  }
+  document.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+  toTop.addEventListener('click', function(){ window.scrollTo({top:0,behavior:'smooth'}); });
+
+  var links = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+  var map = {};
+  links.forEach(function(l){ var id = l.getAttribute('href').slice(1); map[id]=l; });
+  var sections = Array.prototype.slice.call(document.querySelectorAll('.phase'));
+  if ('IntersectionObserver' in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if (e.isIntersecting){
+          links.forEach(function(l){ l.classList.remove('active'); });
+          var active = map[e.target.id];
+          if (active) active.classList.add('active');
+        }
+      });
+    }, {rootMargin:'-20% 0px -70% 0px', threshold:0});
+    sections.forEach(function(s){ io.observe(s); });
+  }
+</script>
+</body>
+</html>

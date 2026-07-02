@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apex · Architect Track — Lesson 02: Multi-tenant Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0E1A2B;
+    --ink-soft:#24364a;
+    --muted:#5B6B7C;
+    --muted-2:#8696a6;
+    --paper:#F4F6F9;
+    --surface:#FFFFFF;
+    --line:#DCE3EC;
+    --line-soft:#E9EEF4;
+    --accent:#1E5BFF;        /* electric runtime blue */
+    --accent-deep:#1442C9;
+    --accent-wash:#E9F0FF;
+    --amber:#E8821A;         /* governor / limits */
+    --amber-wash:#FDF1E2;
+    --green:#1F9D6B;         /* best practice */
+    --green-wash:#E7F6EF;
+    --red:#D7443E;           /* traps / errors */
+    --red-wash:#FBEBEA;
+    --code-bg:#0D1B2A;
+    --code-bar:#16263a;
+    --code-text:#D6E2F2;
+    --radius:14px;
+    --radius-sm:9px;
+    --maxw:1180px;
+    --shadow:0 1px 2px rgba(14,26,43,.04), 0 8px 28px rgba(14,26,43,.06);
+  }
+
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    font-size:16.5px;
+    line-height:1.68;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+  }
+
+  #progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--accent),var(--amber));z-index:200;transition:width .08s linear;}
+
+  a{color:var(--accent-deep);text-decoration:none;}
+  a:hover{text-decoration:underline;}
+
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 22px;}
+
+  /* HERO */
+  .hero{
+    position:relative;overflow:hidden;
+    background:
+      radial-gradient(900px 400px at 88% -10%, rgba(30,91,255,.16), transparent 60%),
+      radial-gradient(700px 360px at 6% 110%, rgba(232,130,26,.12), transparent 60%),
+      linear-gradient(160deg,#0B1626 0%, #0E1A2B 55%, #112236 100%);
+    color:#EAF1FB;
+    border-bottom:1px solid #0a1422;
+  }
+  .hero .wrap{padding-top:30px;padding-bottom:46px;}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;font-family:'JetBrains Mono',monospace;font-size:12.5px;letter-spacing:.04em;color:#9fb4cf;}
+  .brand{display:flex;align-items:center;gap:11px;}
+  .brand .dot{width:11px;height:11px;border-radius:3px;background:var(--accent);box-shadow:0 0 0 4px rgba(30,91,255,.18);}
+  .track{color:#7e95b3;}
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:9px;margin:34px 0 14px;
+    font-family:'JetBrains Mono',monospace;font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;color:#7fd0ff;
+  }
+  .eyebrow .tag{background:rgba(30,91,255,.18);border:1px solid rgba(127,208,255,.35);padding:3px 9px;border-radius:999px;color:#bfe2ff;}
+  h1.title{
+    font-family:'Space Grotesk',sans-serif;font-weight:600;
+    font-size:clamp(2.5rem,6.4vw,4.5rem);line-height:1.02;letter-spacing:-.02em;margin:0;color:#fff;
+  }
+  h1.title .b{color:var(--accent);}
+  .thesis{font-size:clamp(1.05rem,2.3vw,1.32rem);max-width:62ch;margin:20px 0 0;color:#c6d6ea;line-height:1.55;}
+  .thesis b{color:#fff;font-weight:600;}
+  .hero-meta{display:flex;gap:26px;flex-wrap:wrap;margin-top:30px;}
+  .hm{display:flex;flex-direction:column;gap:2px;}
+  .hm .k{font-family:'JetBrains Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#7e95b3;}
+  .hm .v{font-family:'Space Grotesk',sans-serif;font-weight:500;font-size:1.05rem;color:#eaf1fb;}
+  .hero-rule{height:1px;background:linear-gradient(90deg,rgba(127,208,255,.4),transparent);margin:30px 0 0;}
+
+  /* LAYOUT */
+  .layout{display:grid;grid-template-columns:262px minmax(0,1fr);gap:46px;align-items:start;}
+  .main{min-width:0;padding:48px 0 90px;}
+
+  .toc{position:sticky;top:18px;align-self:start;padding:46px 0 40px;}
+  .toc-inner{border:1px solid var(--line);background:var(--surface);border-radius:var(--radius);padding:16px 14px;box-shadow:var(--shadow);max-height:calc(100vh - 44px);overflow:auto;}
+  .toc h4{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-2);margin:6px 8px 12px;}
+  .toc a{display:flex;gap:10px;align-items:baseline;padding:6px 8px;border-radius:7px;color:var(--ink-soft);font-size:13.4px;line-height:1.35;}
+  .toc a .num{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted-2);min-width:26px;}
+  .toc a:hover{background:var(--accent-wash);text-decoration:none;color:var(--accent-deep);}
+  .toc a.active{background:var(--accent-wash);color:var(--accent-deep);font-weight:600;}
+  .toc a.active .num{color:var(--accent);}
+
+  .mobile-toc{display:none;}
+
+  /* SECTIONS */
+  .phase{scroll-margin-top:20px;padding:14px 0 8px;border-top:1px solid var(--line);margin-top:40px;}
+  .phase:first-of-type{border-top:0;margin-top:0;}
+  .phase-head{display:flex;gap:18px;align-items:flex-start;margin-bottom:6px;}
+  .phase-num{
+    font-family:'JetBrains Mono',monospace;font-weight:700;font-size:13px;letter-spacing:.04em;
+    color:var(--accent);background:var(--accent-wash);border:1px solid #cfe0ff;
+    padding:7px 10px;border-radius:8px;white-space:nowrap;margin-top:6px;
+  }
+  .phase h2{
+    font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:clamp(1.5rem,3.4vw,2.15rem);
+    line-height:1.12;letter-spacing:-.01em;margin:0;color:var(--ink);
+  }
+  .phase .sub{color:var(--muted);font-size:14.5px;margin-top:5px;}
+
+  .main h3{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:1.28rem;letter-spacing:-.01em;color:var(--ink);margin:30px 0 10px;}
+  .main h4{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:1.06rem;color:var(--ink-soft);margin:22px 0 8px;}
+  .main p{margin:13px 0;color:var(--ink-soft);}
+  .main ul,.main ol{margin:12px 0;padding-left:22px;color:var(--ink-soft);}
+  .main li{margin:7px 0;}
+  .main li::marker{color:var(--accent);}
+  strong{color:var(--ink);font-weight:600;}
+  .lead{font-size:1.06rem;color:var(--ink-soft);}
+
+  pre{margin:18px 0;background:var(--code-bg);border-radius:var(--radius-sm);overflow:auto;border:1px solid #0a1422;}
+  pre .bar{display:flex;align-items:center;gap:7px;padding:9px 14px;background:var(--code-bar);border-bottom:1px solid #0a1422;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#7f97b6;letter-spacing:.04em;}
+  pre .bar .d{width:10px;height:10px;border-radius:50%;background:#33485f;}
+  pre .bar .d.r{background:#e06c63;}pre .bar .d.y{background:#e0b34f;}pre .bar .d.g{background:#5fb37e;}
+  pre .bar .fn{margin-left:6px;}
+  pre code{display:block;padding:15px 16px;font-family:'JetBrains Mono',monospace;font-size:13.3px;line-height:1.62;color:var(--code-text);white-space:pre;}
+  pre.ascii code{color:#bcd2ea;font-size:12.8px;line-height:1.5;}
+  .kw{color:#7fb3ff;}
+  .ty{color:#6fd6c4;}
+  .st{color:#e6c08a;}
+  .cm{color:#5f7790;font-style:italic;}
+  .nm{color:#e58fb0;}
+  .fn2{color:#c9a8ff;}
+
+  code.inline{font-family:'JetBrains Mono',monospace;font-size:.86em;background:#eef2f8;border:1px solid var(--line-soft);border-radius:5px;padding:.08em .42em;color:#1a2c42;}
+
+  .call{border:1px solid var(--line);border-left-width:4px;border-radius:var(--radius-sm);padding:14px 17px;margin:18px 0;background:var(--surface);box-shadow:var(--shadow);}
+  .call .ct{display:flex;align-items:center;gap:9px;font-family:'JetBrains Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;margin-bottom:6px;}
+  .call p:first-of-type{margin-top:0;}
+  .call p:last-child{margin-bottom:0;}
+  .call.why{border-left-color:var(--accent);background:linear-gradient(180deg,var(--accent-wash),#fff 70%);} .call.why .ct{color:var(--accent-deep);}
+  .call.gov{border-left-color:var(--amber);background:linear-gradient(180deg,var(--amber-wash),#fff 70%);} .call.gov .ct{color:#b8650f;}
+  .call.arch{border-left-color:var(--green);background:linear-gradient(180deg,var(--green-wash),#fff 70%);} .call.arch .ct{color:#157a51;}
+  .call.trap{border-left-color:var(--red);background:linear-gradient(180deg,var(--red-wash),#fff 70%);} .call.trap .ct{color:#b62f29;}
+  .call.note{border-left-color:var(--muted-2);} .call.note .ct{color:var(--muted);}
+
+  .tbl{overflow:auto;margin:18px 0;border:1px solid var(--line);border-radius:var(--radius-sm);box-shadow:var(--shadow);}
+  table{border-collapse:collapse;width:100%;font-size:14px;background:var(--surface);}
+  th,td{text-align:left;padding:10px 13px;border-bottom:1px solid var(--line-soft);vertical-align:top;}
+  th{background:#f0f4f9;font-family:'Space Grotesk',sans-serif;font-weight:600;color:var(--ink);font-size:13px;letter-spacing:.01em;}
+  tbody tr:last-child td{border-bottom:0;}
+  tbody tr:hover{background:#f7faff;}
+  td code{font-family:'JetBrains Mono',monospace;font-size:12.5px;}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;}
+  .chip{font-family:'JetBrains Mono',monospace;font-size:12px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 11px;color:var(--ink-soft);}
+  .chip b{color:var(--accent-deep);}
+
+  details{border:1px solid var(--line);border-radius:var(--radius-sm);margin:11px 0;background:var(--surface);overflow:hidden;}
+  details[open]{box-shadow:var(--shadow);}
+  summary{cursor:pointer;padding:12px 15px;font-weight:600;color:var(--ink);list-style:none;display:flex;gap:11px;align-items:flex-start;}
+  summary::-webkit-details-marker{display:none;}
+  summary .q{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent);background:var(--accent-wash);border-radius:6px;padding:2px 8px;white-space:nowrap;margin-top:1px;}
+  summary:hover{background:#f7faff;}
+  .ans{padding:2px 16px 15px 16px;border-top:1px solid var(--line-soft);color:var(--ink-soft);font-size:14.6px;}
+  .ans p:first-child{margin-top:11px;}
+
+  .faq details summary{font-weight:500;font-size:14.7px;}
+
+  .mlist{counter-reset:m;list-style:none;padding:0;margin:14px 0;}
+  .mlist li{counter-increment:m;position:relative;padding:9px 12px 9px 46px;border:1px solid var(--line-soft);border-radius:8px;margin:8px 0;background:var(--surface);font-size:14.4px;}
+  .mlist li::before{content:counter(m);position:absolute;left:10px;top:9px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:#fff;background:var(--accent);width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;}
+  .mlist.amber li::before{background:var(--amber);}
+  .mlist.red li::before{background:var(--red);}
+  .mlist .fix{color:var(--green);font-weight:600;}
+
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:14px 0;font-size:14.5px;}
+  .kv dt{font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--accent-deep);font-weight:500;}
+  .kv dd{margin:0;color:var(--ink-soft);}
+
+  hr.soft{border:0;border-top:1px solid var(--line);margin:34px 0;}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0;}
+  .card{border:1px solid var(--line);border-radius:var(--radius-sm);padding:16px 18px;background:var(--surface);box-shadow:var(--shadow);}
+  .card h4{margin-top:0;}
+  .next-pill{display:inline-flex;align-items:center;gap:9px;background:var(--ink);color:#fff;border-radius:999px;padding:10px 18px;font-family:'JetBrains Mono',monospace;font-size:13px;letter-spacing:.03em;margin-top:6px;}
+  .next-pill b{color:#7fd0ff;}
+
+  .footer{border-top:1px solid var(--line);background:#0E1A2B;color:#9fb4cf;}
+  .footer .wrap{padding:26px 22px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;font-family:'JetBrains Mono',monospace;font-size:12px;}
+
+  .totop{position:fixed;right:18px;bottom:18px;z-index:150;background:var(--ink);color:#fff;border:none;width:44px;height:44px;border-radius:12px;cursor:pointer;font-size:18px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .2s;}
+  .totop.show{opacity:1;pointer-events:auto;}
+
+  @media (max-width:1024px){
+    .layout{grid-template-columns:1fr;gap:0;}
+    .toc{display:none;}
+    .mobile-toc{display:block;margin:22px 0 0;}
+    .mobile-toc details{border-radius:var(--radius-sm);}
+    .mobile-toc summary{font-family:'JetBrains Mono',monospace;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-deep);}
+    .mobile-toc .toc-links{padding:4px 8px 12px;display:grid;grid-template-columns:1fr 1fr;gap:2px;}
+    .mobile-toc .toc-links a{display:flex;gap:8px;padding:7px 8px;border-radius:7px;font-size:13px;color:var(--ink-soft);}
+    .mobile-toc .toc-links a .num{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--muted-2);}
+    .main{padding:30px 0 70px;}
+    .grid2,.mobile-toc .toc-links{grid-template-columns:1fr;}
+  }
+  @media (max-width:560px){
+    body{font-size:16px;}
+    .phase-head{gap:12px;}
+    .hero-meta{gap:18px;}
+    .mobile-toc .toc-links{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div id="progress"></div>
+
+<!-- ============ HERO ============ -->
+<header class="hero">
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand"><span class="dot"></span><span>APEX&nbsp;&middot;&nbsp;ARCHITECT TRACK</span></div>
+      <div class="track">LESSON 02 / 05 &nbsp;·&nbsp; 20 PHASES &nbsp;·&nbsp; beginner → architect</div>
+    </div>
+
+    <div class="eyebrow"><span class="tag">Topic 02</span> The reason every rule in Salesforce exists</div>
+    <h1 class="title">Multi-tenant <span class="b">Architecture</span></h1>
+    <p class="thesis">Thousands of companies share <b>one running copy of the application, one set of servers, and one database</b> — yet none of them can see, slow, or touch each other. Multi-tenancy is the single design decision that explains governor limits, the metadata model, automatic upgrades, and why Apex feels the way it does.</p>
+
+    <div class="hero-meta">
+      <div class="hm"><span class="k">Model</span><span class="v">One instance, many tenants</span></div>
+      <div class="hm"><span class="k">Isolation by</span><span class="v">OrgID, enforced by the kernel</span></div>
+      <div class="hm"><span class="k">Customization</span><span class="v">Metadata, not new tables</span></div>
+      <div class="hm"><span class="k">Consequence</span><span class="v">Governor limits exist</span></div>
+    </div>
+    <div class="hero-rule"></div>
+  </div>
+</header>
+
+<div class="wrap">
+<div class="layout">
+
+  <!-- ============ SIDEBAR TOC ============ -->
+  <nav class="toc" aria-label="Lesson contents">
+    <div class="toc-inner">
+      <h4>// 20 phases</h4>
+      <a href="#orient"><span class="num">00</span>Big-picture orientation</a>
+      <a href="#p1"><span class="num">01</span>Beginner explanation</a>
+      <a href="#p2"><span class="num">02</span>Why it exists</a>
+      <a href="#p3"><span class="num">03</span>Internal working</a>
+      <a href="#p4"><span class="num">04</span>Architecture deep dive</a>
+      <a href="#p5"><span class="num">05</span>Enterprise examples</a>
+      <a href="#p6"><span class="num">06</span>Coding examples</a>
+      <a href="#p7"><span class="num">07</span>Visual learning</a>
+      <a href="#p8"><span class="num">08</span>Common mistakes ×60</a>
+      <a href="#p9"><span class="num">09</span>Debugging</a>
+      <a href="#p10"><span class="num">10</span>Performance</a>
+      <a href="#p11"><span class="num">11</span>Security &amp; isolation</a>
+      <a href="#p12"><span class="num">12</span>Interview prep</a>
+      <a href="#p13"><span class="num">13</span>Project scenarios</a>
+      <a href="#p14"><span class="num">14</span>Best practices</a>
+      <a href="#p15"><span class="num">15</span>Hidden details</a>
+      <a href="#p16"><span class="num">16</span>50 FAQs</a>
+      <a href="#p17"><span class="num">17</span>Knowledge check</a>
+      <a href="#p18"><span class="num">18</span>Hands-on exercises</a>
+      <a href="#p19"><span class="num">19</span>Revision notes</a>
+      <a href="#p20"><span class="num">20</span>Connections</a>
+      <a href="#capstone"><span class="num">★</span>End-of-topic capstone</a>
+    </div>
+  </nav>
+
+  <!-- ============ MAIN ============ -->
+  <main class="main">
+
+    <div class="mobile-toc">
+      <details>
+        <summary>// Jump to a phase</summary>
+        <div class="toc-links">
+          <a href="#orient"><span class="num">00</span>Orientation</a>
+          <a href="#p1"><span class="num">01</span>Beginner</a>
+          <a href="#p2"><span class="num">02</span>Why</a>
+          <a href="#p3"><span class="num">03</span>Internal</a>
+          <a href="#p4"><span class="num">04</span>Architecture</a>
+          <a href="#p5"><span class="num">05</span>Enterprise</a>
+          <a href="#p6"><span class="num">06</span>Coding</a>
+          <a href="#p7"><span class="num">07</span>Visual</a>
+          <a href="#p8"><span class="num">08</span>Mistakes</a>
+          <a href="#p9"><span class="num">09</span>Debugging</a>
+          <a href="#p10"><span class="num">10</span>Performance</a>
+          <a href="#p11"><span class="num">11</span>Security</a>
+          <a href="#p12"><span class="num">12</span>Interview</a>
+          <a href="#p13"><span class="num">13</span>Scenarios</a>
+          <a href="#p14"><span class="num">14</span>Best practice</a>
+          <a href="#p15"><span class="num">15</span>Hidden</a>
+          <a href="#p16"><span class="num">16</span>FAQs</a>
+          <a href="#p17"><span class="num">17</span>Quiz</a>
+          <a href="#p18"><span class="num">18</span>Exercises</a>
+          <a href="#p19"><span class="num">19</span>Revision</a>
+          <a href="#p20"><span class="num">20</span>Connections</a>
+          <a href="#capstone"><span class="num">★</span>Capstone</a>
+        </div>
+      </details>
+    </div>
+
+    <!-- ===== ORIENTATION ===== -->
+    <section class="phase" id="orient">
+      <div class="phase-head">
+        <span class="phase-num">00</span>
+        <div><h2>2-Minute Orientation: one building, many tenants</h2>
+        <div class="sub">In Lesson 01 we said Apex runs "in someone else's datacenter, beside thousands of other companies." This lesson is that sentence, fully unpacked.</div></div>
+      </div>
+
+      <p class="lead">An <strong>apartment building</strong> is the cleanest mental model. One physical structure. Shared foundations, plumbing, elevators, and a single management company. Yet each family has a locked unit, their own furniture, and zero access to the neighbors' apartments. The building was <em>designed once</em> to be subdivided safely — and that single design choice dictates everything: how big your unit can be, what you're allowed to renovate, why the elevators have weight limits, and why maintenance happens for everyone at once.</p>
+
+      <p>Salesforce is that building. Each company that buys Salesforce gets an <strong>org</strong> (a tenant). All orgs run on <strong>the same copy of the application code</strong>, query <strong>the same physical database</strong>, and execute on <strong>the same pool of servers</strong>. What keeps them apart is not separate hardware — it is a single identifier, the <strong>OrgID</strong>, stamped on every row and silently added to every query by the platform kernel.</p>
+
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">multi-tenant.map</span></div><code>     TENANT A          TENANT B          TENANT C        ...thousands
+   (Acme Corp)       (Globex Inc)      (Initech Ltd)
+        │                 │                 │
+        │  their UI,      │  their UI,      │  their UI,
+        │  objects,       │  objects,       │  objects,
+        │  code, data     │  code, data     │  code, data
+        └────────┬────────┴────────┬────────┘
+                 ▼                  ▼
+   ┌─────────────────────────────────────────────┐
+   │     ONE SHARED APPLICATION (the kernel)      │
+   │   metadata-aware · governs · enforces OrgID  │
+   └───────────────────────┬─────────────────────┘
+                           ▼
+   ┌─────────────────────────────────────────────┐
+   │      ONE SHARED DATABASE (a few big tables)  │
+   │   every row tagged with the owner's OrgID    │
+   └─────────────────────────────────────────────┘
+        ▲ isolation is logical, not physical ▲</code></pre>
+
+      <p>Hold this picture. <strong>Single-tenant</strong> software gives every customer their own copy (their own house). <strong>Multi-tenant</strong> software gives every customer a unit in one shared, governed building. Salesforce bet the entire company on the second model in 1999 — and that bet is the hidden author of every "weird" Apex rule you will ever meet.</p>
+
+      <div class="chips">
+        <span class="chip"><b>Tenant</b> = one customer's org</span>
+        <span class="chip"><b>OrgID</b> = the isolation key</span>
+        <span class="chip"><b>Metadata</b> = your customizations</span>
+        <span class="chip"><b>Kernel</b> = the shared runtime</span>
+        <span class="chip"><b>Noisy neighbor</b> = the core risk</span>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 1 ===== -->
+    <section class="phase" id="p1">
+      <div class="phase-head"><span class="phase-num">P01</span>
+        <div><h2>Beginner Explanation</h2><div class="sub">Explained with zero Salesforce jargon.</div></div>
+      </div>
+
+      <p>Think about <strong>Gmail</strong>. Millions of people have a Gmail account. Google did not build a separate email program and a separate server for you, and another for your friend, and another for every one of a billion users. That would be impossible to run. Instead, Google built <em>one</em> email application running on shared infrastructure, and every user simply sees their own inbox. Your emails and your friend's emails sit in the same giant system, but you each only ever see your own. That is <strong>multi-tenancy</strong>: one shared system, many isolated users.</p>
+
+      <p>Salesforce works the same way, but for entire <em>companies</em> instead of individual people. When Acme Corp and Globex Inc both buy Salesforce, they don't each get their own installation on their own machines. They share one big system. Acme's salespeople log in and see only Acme's customers; Globex sees only Globex's. Neither company knows the other is even there.</p>
+
+      <div class="call why">
+        <div class="ct">◆ Plain definition</div>
+        <p><strong>Multi-tenant architecture</strong> means a single running copy of an application serves many separate customers (tenants) at the same time, on shared hardware and a shared database, while keeping each customer's data and configuration completely isolated from the others.</p>
+      </div>
+
+      <p>A few comparisons to lock it in:</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Everyday thing</th><th>Why it's multi-tenant</th></tr></thead>
+        <tbody>
+          <tr><td>An apartment building</td><td>One structure, shared plumbing/elevators, but private locked units. The blueprint was made to subdivide safely.</td></tr>
+          <tr><td>Gmail / Office 365</td><td>One app, millions of users, each sees only their own mailbox.</td></tr>
+          <tr><td>A bank's core system</td><td>One system holds every customer's account; you only ever see your own balance.</td></tr>
+          <tr><td>A streaming service</td><td>Everyone streams from the same platform; your watchlist is yours alone.</td></tr>
+        </tbody>
+      </table></div>
+
+      <p>The opposite approach is called <strong>single-tenant</strong> (or "on-premise"): every customer gets their own dedicated copy of the software, installed on their own servers, that they upgrade and maintain themselves. Picture a standalone house instead of an apartment. More private control, but far more expensive — every house needs its own roof, plumbing, and maintenance crew.</p>
+
+      <p>The four facts a beginner must walk away with:</p>
+      <ol>
+        <li><strong>One copy, shared by all.</strong> There is a single application and database serving thousands of companies simultaneously — not a copy per customer.</li>
+        <li><strong>You are a tenant, not an owner.</strong> You rent a governed space. You can customize the inside of your unit heavily, but you cannot touch the building's foundations, plumbing, or wiring.</li>
+        <li><strong>Isolation is invisible and automatic.</strong> You never write "show me only my data" — the platform guarantees it for you on every single operation.</li>
+        <li><strong>Sharing resources creates rules.</strong> Because neighbors share the elevators, there are weight limits. Because tenants share servers, there are <strong>governor limits</strong>. Same idea.</li>
+      </ol>
+    </section>
+
+    <!-- ===== PHASE 2 ===== -->
+    <section class="phase" id="p2">
+      <div class="phase-head"><span class="phase-num">P02</span>
+        <div><h2>Why Multi-tenancy Exists</h2><div class="sub">The business problem it was invented to solve.</div></div>
+      </div>
+
+      <p>In the 1990s, buying enterprise software meant a brutal, expensive ritual. You purchased licenses, bought servers, hired consultants for a months-long installation, and then owned the ongoing nightmare of patching, upgrading, and scaling it. Every customer maintained their own private copy. Upgrades were so painful that companies ran versions years out of date. Salesforce's founding insight, captured in its "No Software" logo, was that this entire model was backwards.</p>
+
+      <div class="call why">
+        <div class="ct">◆ The core idea</div>
+        <p>If <strong>one</strong> vendor runs <strong>one</strong> copy of the software for <strong>everyone</strong>, the vendor absorbs all the cost and pain of servers, scaling, patching, and upgrades — and spreads it across thousands of customers. Each customer just logs into a website. The economics only work because the infrastructure is <em>shared</em>.</p>
+      </div>
+
+      <h3>What multi-tenancy makes possible</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Benefit</th><th>Why sharing enables it</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Instant provisioning</strong></td><td>A new customer is just a new OrgID and a metadata record — no servers to buy, no install. Sign up and use it in minutes.</td></tr>
+          <tr><td><strong>Automatic upgrades 3×/year</strong></td><td>Salesforce upgrades the one shared application; every customer gets new features the same weekend, with no action required and no broken customizations.</td></tr>
+          <tr><td><strong>Economies of scale</strong></td><td>The cost of a massive, expertly-run datacenter is divided across all tenants, making enterprise-grade infrastructure affordable to small companies.</td></tr>
+          <tr><td><strong>Elastic capacity</strong></td><td>The shared pool absorbs spikes. One tenant's quiet Tuesday offsets another's busy month-end.</td></tr>
+          <tr><td><strong>Shared improvements</strong></td><td>A performance fix or a new platform feature instantly benefits everyone, not just one customer who paid for it.</td></tr>
+          <tr><td><strong>Continuous, invisible operations</strong></td><td>Backups, security patching, and tuning are done once, centrally, by experts — not duplicated by every customer's IT team.</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="call gov">
+        <div class="ct">▲ The trade-off you inherit</div>
+        <p>Sharing has a price, and you pay it as a developer. Because your code runs beside everyone else's, the platform <strong>cannot</strong> let any one tenant hog the shared CPU, memory, or database. So it watches and caps every transaction. <strong>Governor limits are not an arbitrary annoyance — they are the rent you pay for the economics above.</strong> Lesson 03 is dedicated to them.</p>
+      </div>
+
+      <h3>The deal in one sentence</h3>
+      <p>You give up low-level control (no direct database access, no servers to tune, hard limits on resources) and in exchange you get an enterprise platform that is always patched, always upgraded, infinitely provisioned, and maintained by someone else. For the overwhelming majority of business applications, that is a phenomenal trade. Multi-tenancy is the engine that made cloud software — SaaS — a viable industry.</p>
+    </section>
+
+    <!-- ===== PHASE 3 ===== -->
+    <section class="phase" id="p3">
+      <div class="phase-head"><span class="phase-num">P03</span>
+        <div><h2>Internal Working</h2><div class="sub">How one database holds everyone's data without collisions.</div></div>
+      </div>
+
+      <p>Here is the question that unlocks the whole architecture: if Acme creates a custom object called <code class="inline">Invoice__c</code> with five fields, and Globex creates a totally different object called <code class="inline">Patient__c</code> with twelve fields, and thousands of other tenants each invent their own objects — <strong>how does one shared database store all of that?</strong> It cannot create a real database table per customer object; with millions of custom objects across all tenants, the database would collapse under millions of tables.</p>
+
+      <p>Salesforce's answer, described publicly in its platform whitepapers, is a <strong>metadata-driven model</strong>. Your customizations are not stored as new database structures. They are stored as <em>data</em> — rows in a set of catalog tables that <em>describe</em> your objects and fields. The actual application code reads this description at runtime and behaves accordingly. The structure is in the data, not in the schema.</p>
+
+      <div class="call why">
+        <div class="ct">◆ Key inversion</div>
+        <p>In a normal app, the database <em>schema</em> defines the structure and the data fills it in. In Salesforce, <strong>the structure itself is data</strong>. Tables that hold metadata describe what your objects and fields are; a few huge generic tables hold the actual values for every tenant.</p>
+      </div>
+
+      <h3>The three pieces</h3>
+      <dl class="kv">
+        <dt>UDD</dt><dd>The <strong>Universal Data Dictionary</strong>: metadata tables that catalog every tenant's objects, fields, datatypes, and relationships. This is the "blueprint" the runtime reads.</dd>
+        <dt>Data tables</dt><dd>A small number of very large physical tables hold the actual record values for <em>all</em> tenants. Each row carries an <strong>OrgID</strong> (which tenant), an object identifier (which object), a unique record id, and a series of generic, un-typed value columns.</dd>
+        <dt>Pivot tables</dt><dd>Specialized side tables that make indexing, uniqueness, and relationships work despite the generic storage — by copying certain values into strongly-typed, indexable columns.</dd>
+      </dl>
+
+      <h3>The flex-column trick</h3>
+      <p>Because the data table must hold an invoice amount for one tenant and a patient's blood type for another in the same physical column, those generic value columns are stored as flexible variable-length text. The metadata in the UDD records the <em>real</em> intended type (Number, Date, Text, Checkbox...). When you query, the platform reads the metadata, casts the text back to its true type, and validates it. This is why you cannot simply run <code class="inline">SELECT *</code> against a real column — there is no real "Amount" column on disk; there is a generic value slot whose meaning lives in metadata.</p>
+
+      <div class="call gov">
+        <div class="ct">▲ Why this forces selective queries</div>
+        <p>A generic value column cannot be efficiently indexed by the database the normal way. So Salesforce maintains separate <strong>pivot/index tables</strong> that copy indexed field values into properly-typed columns the database <em>can</em> index. A query that filters on an indexed field is fast; a query that filters on a non-indexed field may force a scan across an enormous shared table — which is exactly why Salesforce enforces query <em>selectivity</em> and why architects obsess over indexes on large objects.</p>
+      </div>
+
+      <h3>Where Apex and SOQL fit</h3>
+      <p>You never see any of this. You write <code class="inline">SELECT Name, Amount__c FROM Invoice__c WHERE Status__c = 'Open'</code>. Behind the scenes, Salesforce's own multi-tenant-aware engine translates that SOQL into real SQL against the shared data and pivot tables, <strong>automatically injecting your OrgID</strong> into the query so you physically cannot retrieve another tenant's rows. The same translation, governing, and OrgID-scoping happens for every DML statement your Apex runs.</p>
+    </section>
+
+    <!-- ===== PHASE 4 ===== -->
+    <section class="phase" id="p4">
+      <div class="phase-head"><span class="phase-num">P04</span>
+        <div><h2>Architecture Deep Dive</h2><div class="sub">The full stack, from your login to the shared disk.</div></div>
+      </div>
+
+      <p>Now let's assemble the complete picture and name every layer. A single request — say, an Apex trigger firing when a record is saved — travels down this stack and back up, and at every layer the platform is enforcing the boundary between you and the thousands of tenants sharing the same components.</p>
+
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">platform-stack.map</span></div><code>  ┌──────────────────────────────────────────────────────────┐
+  │  TENANT-SPECIFIC METADATA (per OrgID)                     │
+  │  your objects · fields · layouts · Apex · flows · perms   │
+  └───────────────────────────────┬──────────────────────────┘
+                                  │  read at runtime
+  ┌───────────────────────────────▼──────────────────────────┐
+  │  SHARED APPLICATION / RUNTIME ENGINE (the kernel)         │
+  │  ┌────────────┬───────────────┬──────────────────────┐   │
+  │  │ Metadata   │ Bulk / DML    │ Multi-tenant query   │   │
+  │  │ cache      │ engine        │ OPTIMIZER (rewrites  │   │
+  │  │            │               │ SOQL → tenant-aware  │   │
+  │  │ Governor   │ Apex runtime  │ SQL, injects OrgID)  │   │
+  │  │ limiter    │ (bytecode)    │                      │   │
+  │  └────────────┴───────────────┴──────────────────────┘   │
+  └───────────────────────────────┬──────────────────────────┘
+                                  │  generated SQL (+ OrgID)
+  ┌───────────────────────────────▼──────────────────────────┐
+  │  SHARED RELATIONAL DATABASE                               │
+  │  UDD (metadata catalog) · MT data tables (all tenants) ·  │
+  │  pivot tables (indexes, unique, relationships, names)     │
+  └──────────────────────────────────────────────────────────┘
+       every layer above is OrgID-scoped — no exceptions</code></pre>
+
+      <h3>Instances, PODs, and Hyperforce</h3>
+      <p>Tenants are not all on one literal machine — that wouldn't scale. They are grouped onto an <strong>instance</strong> (historically nicknamed a "POD"): a self-contained cluster of application servers plus a database that together serve a defined set of orgs. When you see a login server like <code class="inline">NA123</code> or <code class="inline">EU45</code>, that is an instance hosting many tenants. Each instance is itself a multi-tenant environment; Salesforce runs many instances worldwide.</p>
+
+      <p><strong>Hyperforce</strong> is Salesforce's re-architecture of this stack to run on top of public-cloud infrastructure (AWS, Google Cloud, and others) instead of Salesforce-owned datacenters. The multi-tenant model is unchanged — tenants still share an instance and database — but the underlying compute and storage now come from a hyperscaler, which improves data residency (companies can keep data in a specific country) and elastic scaling.</p>
+
+      <div class="call note">
+        <div class="ct">● Org · Instance · Tenant</div>
+        <p><strong>Org</strong> = one customer's logical workspace (one tenant). <strong>Instance/POD</strong> = the physical cluster many orgs live on. <strong>Hyperforce</strong> = running those instances on public cloud. A sandbox is a separate org (often on a separate sandbox instance) used for development and testing.</p>
+      </div>
+
+      <h3>What is shared vs. isolated — the master table</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Resource</th><th>Shared or isolated?</th><th>How</th></tr></thead>
+        <tbody>
+          <tr><td>Application code (the kernel)</td><td>Shared</td><td>One codebase serves all tenants; it reads each tenant's metadata to behave differently.</td></tr>
+          <tr><td>Physical servers &amp; CPU</td><td>Shared</td><td>A common pool; the governor limiter prevents any tenant from monopolizing it.</td></tr>
+          <tr><td>Database engine &amp; tables</td><td>Shared</td><td>One database; data tables hold all tenants' rows, tagged by OrgID.</td></tr>
+          <tr><td>Your data (records)</td><td>Isolated</td><td>Logically partitioned by OrgID, auto-injected into every query.</td></tr>
+          <tr><td>Your metadata (customizations)</td><td>Isolated</td><td>Stored per-OrgID in the UDD; your objects/fields/code are yours alone.</td></tr>
+          <tr><td>Apex execution context</td><td>Isolated &amp; governed</td><td>Each transaction runs with its own limit counters; nothing leaks across tenants.</td></tr>
+          <tr><td>Storage allocation</td><td>Isolated (metered)</td><td>Each org has a data/file storage quota by edition and licenses.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ===== PHASE 5 ===== -->
+    <section class="phase" id="p5">
+      <div class="phase-head"><span class="phase-num">P05</span>
+        <div><h2>Real Enterprise Examples</h2><div class="sub">How the model shows up in large, real-world orgs.</div></div>
+      </div>
+
+      <p>For a developer coming from services delivery, the architecture stops being abstract the moment it constrains a real design. Here are situations where multi-tenancy is the decisive factor.</p>
+
+      <h3>1 · A bank consolidating onto one org</h3>
+      <p>A retail bank wants every department — cards, mortgages, support — on a single Salesforce org so they share one customer record. Multi-tenancy makes the org instantly available and always upgraded, but it also means a poorly-written nightly Apex batch that loops over 50 million transactions will hit governor limits and can't simply be given "more RAM." The architecture forces the team to design for <strong>large data volumes (LDV)</strong>: selective queries, indexed fields, archiving old data to <strong>Big Objects</strong>, and asynchronous processing. The constraint is a direct consequence of the shared database.</p>
+
+      <h3>2 · A global company and data residency</h3>
+      <p>A multinational must keep EU customer data physically in the EU for regulatory reasons. Because instances are region-bound (and Hyperforce extends this to specific cloud regions per country), the company provisions orgs or data residency on EU infrastructure. The multi-tenant instance model is what makes "your data lives in Frankfurt" a configuration choice rather than a custom build.</p>
+
+      <h3>3 · An ISV building a managed package on AppExchange</h3>
+      <p>A software vendor builds an app and sells it to hundreds of customer orgs. Multi-tenancy is why this works: the vendor ships <strong>metadata</strong> (a managed package) that installs into each subscriber's org without touching the shared kernel. The same vendor code runs inside every subscriber, isolated by OrgID, and the vendor's namespace prevents their components from colliding with the customer's. This entire ISV ecosystem only exists because customizations are portable metadata.</p>
+
+      <h3>4 · The three-times-a-year release</h3>
+      <p>Every Spring, Summer, and Winter release, the platform upgrades for all tenants on a weekend. An enterprise team must test their customizations against the <strong>pre-release/sandbox preview</strong> beforehand, because they don't control the timing — the building's management upgrades the whole building at once. Teams that ignore this discover behavior changes in production. The upgrade cadence is a direct benefit (and obligation) of the shared application.</p>
+
+      <div class="call arch">
+        <div class="ct">✓ The pattern across all four</div>
+        <p>In every case, the multi-tenant model simultaneously <em>gives</em> something (instant orgs, free upgrades, a portable app ecosystem, regional data) and <em>imposes</em> something (LDV discipline, no control over release timing, hard limits). Senior engineers design <em>with</em> the model; juniors fight it and lose.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 6 ===== -->
+    <section class="phase" id="p6">
+      <div class="phase-head"><span class="phase-num">P06</span>
+        <div><h2>Coding Examples — Seeing the Model in Code</h2><div class="sub">Every keyword and behavior explained. The architecture is invisible until your code reveals it.</div></div>
+      </div>
+
+      <p>You don't "program multi-tenancy" — it's enforced beneath you. But your Apex and SOQL constantly bump into it. These examples surface the boundary.</p>
+
+      <h3>Example 1 — OrgID is injected for you</h3>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">OrgScope.cls</span></div><code><span class="cm">// You write a query that looks like it returns ALL accounts:</span>
+<span class="ty">List</span>&lt;<span class="ty">Account</span>&gt; accts = [<span class="kw">SELECT</span> Id, Name <span class="kw">FROM</span> Account];
+
+<span class="cm">// What the platform ACTUALLY runs against the shared DB is closer to:</span>
+<span class="cm">//   SELECT id, name FROM mt_data</span>
+<span class="cm">//   WHERE org_id = '00D...THIS_ORG'  &lt;-- injected automatically</span>
+<span class="cm">//     AND obj_type = 'Account'</span>
+
+<span class="cm">// There is NO syntax to remove that org_id filter.</span>
+<span class="cm">// Cross-tenant data access is impossible by construction.</span></code></pre>
+      <ul>
+        <li><code class="inline">List&lt;Account&gt;</code> — a typed collection; <code class="inline">List</code> is an ordered Apex collection, <code class="inline">Account</code> the standard object type.</li>
+        <li>The <code class="inline">SELECT ... FROM Account</code> is <strong>SOQL</strong>, not SQL. It is compiled to tenant-aware SQL by the optimizer.</li>
+        <li><strong>The point:</strong> you never typed an OrgID, yet you only get this org's accounts. Isolation is a platform guarantee, not your responsibility.</li>
+      </ul>
+
+      <h3>Example 2 — the shared resource bites: a governor limit</h3>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">NoisyNeighbor.cls</span></div><code><span class="cm">// BAD: a SOQL query inside a loop — the classic shared-resource abuse</span>
+<span class="kw">for</span> (<span class="ty">Account</span> a : accts) {
+    <span class="cm">// Each iteration issues a separate query against the shared DB.</span>
+    <span class="ty">List</span>&lt;<span class="ty">Contact</span>&gt; cons =
+        [<span class="kw">SELECT</span> Id <span class="kw">FROM</span> Contact <span class="kw">WHERE</span> AccountId = :a.Id]; <span class="cm">// 101st = fatal</span>
+}
+<span class="cm">// After 100 queries in one transaction the platform throws:</span>
+<span class="cm">//   System.LimitException: Too many SOQL queries: 101</span>
+<span class="cm">// The limiter stops YOU to protect every OTHER tenant on the instance.</span></code></pre>
+      <ul>
+        <li><code class="inline">for (Account a : accts)</code> — a for-each loop over the list.</li>
+        <li>The colon in <code class="inline">:a.Id</code> is an <strong>Apex bind variable</strong> — it injects an Apex value into SOQL.</li>
+        <li><strong>The point:</strong> the 100-query cap exists <em>because</em> the database is shared. In a single-tenant app you could fire 100,000 queries and only hurt yourself; here you'd starve neighbors, so the platform forbids it.</li>
+      </ul>
+
+      <h3>Example 3 — the multi-tenant-correct version (bulkified)</h3>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">GoodCitizen.cls</span></div><code><span class="cm">// GOOD: one query for ALL accounts, regardless of how many</span>
+<span class="ty">Map</span>&lt;<span class="ty">Id</span>, <span class="ty">Account</span>&gt; acctMap = <span class="kw">new</span> <span class="ty">Map</span>&lt;<span class="ty">Id</span>, <span class="ty">Account</span>&gt;(accts);
+
+<span class="ty">List</span>&lt;<span class="ty">Contact</span>&gt; cons = [
+    <span class="kw">SELECT</span> Id, AccountId <span class="kw">FROM</span> Contact
+    <span class="kw">WHERE</span> AccountId <span class="kw">IN</span> :acctMap.keySet()   <span class="cm">// one bulk query</span>
+];
+<span class="cm">// 1 query handles 1 or 10,000 accounts. This RESPECTS the shared DB</span>
+<span class="cm">// and is the only design that scales in a multi-tenant world.</span></code></pre>
+      <ul>
+        <li><code class="inline">Map&lt;Id, Account&gt;</code> — a key/value collection; constructing it from a list keys each account by its Id.</li>
+        <li><code class="inline">IN :acctMap.keySet()</code> — filters contacts whose parent is any account in the set, in a single round-trip.</li>
+        <li><strong>The point:</strong> "bulkify everything" is not a style preference — it is how you write code that is allowed to exist on shared infrastructure.</li>
+      </ul>
+
+      <div class="call arch">
+        <div class="ct">✓ Takeaway</div>
+        <p>Three short snippets contain the soul of the platform: isolation is free and automatic (Ex. 1); resource abuse is detected and stopped (Ex. 2); the only sustainable pattern is bulk, set-based work (Ex. 3). Internalize these and most of Apex's "rules" become obvious.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 7 ===== -->
+    <section class="phase" id="p7">
+      <div class="phase-head"><span class="phase-num">P07</span>
+        <div><h2>Visual Learning</h2><div class="sub">Diagrams, a mind map, and side-by-side tables for the visual memory.</div></div>
+      </div>
+
+      <h3>Single-tenant vs. multi-tenant, at a glance</h3>
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">single-vs-multi.map</span></div><code>  SINGLE-TENANT (on-premise)        MULTI-TENANT (Salesforce)
+
+   Cust A   Cust B   Cust C          Cust A  Cust B  Cust C
+     │        │        │                │       │       │
+   ┌───┐    ┌───┐    ┌───┐             └───────┼───────┘
+   │app│    │app│    │app│                     ▼
+   ├───┤    ├───┤    ├───┤              ┌───────────────┐
+   │ DB│    │ DB│    │ DB│              │   ONE app     │
+   └───┘    └───┘    └───┘              │   ONE DB      │
+   3 copies, 3 upgrades,               │  (OrgID-tagged)│
+   3 maintenance teams                 └───────────────┘
+                                       1 copy, 1 upgrade,
+                                       1 expert team</code></pre>
+
+      <h3>Mind map — everything multi-tenancy touches</h3>
+      <pre class="ascii"><div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="fn">mindmap.txt</span></div><code>                         ┌─ shared application code
+            ┌─ SHARING ──┼─ shared servers / CPU pool
+            │            └─ shared database (big tables)
+            │
+            │            ┌─ OrgID on every row
+   MULTI- ──┼─ ISOLATION ┼─ OrgID injected in every query
+   TENANCY  │            └─ metadata partitioned per org
+            │
+            │            ┌─ UDD (metadata catalog)
+            ├─ STORAGE ──┼─ flex columns (generic, typed by metadata)
+            │            └─ pivot tables (indexes/unique/relations)
+            │
+            │            ┌─ governor limits  ──► Lesson 03
+            ├─ CONTROL ──┼─ no DB/OS access
+            │            └─ query selectivity / LDV rules
+            │
+            └─ BENEFITS ──┬─ instant provisioning
+                          ├─ auto-upgrades 3x/year
+                          ├─ economies of scale
+                          └─ AppExchange / managed packages</code></pre>
+
+      <h3>The vocabulary table</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Term</th><th>One-line meaning</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Tenant</strong></td><td>One customer sharing the platform; in Salesforce, one org.</td></tr>
+          <tr><td><strong>Org</strong></td><td>A customer's isolated workspace, identified by OrgID.</td></tr>
+          <tr><td><strong>OrgID</strong></td><td>The 15/18-char key that tags data and scopes every query.</td></tr>
+          <tr><td><strong>Metadata</strong></td><td>Configuration-as-data describing your objects, fields, and code.</td></tr>
+          <tr><td><strong>UDD</strong></td><td>Universal Data Dictionary — the metadata catalog tables.</td></tr>
+          <tr><td><strong>Flex columns</strong></td><td>Generic value columns whose real type lives in metadata.</td></tr>
+          <tr><td><strong>Pivot tables</strong></td><td>Typed side tables enabling indexes/uniqueness/relationships.</td></tr>
+          <tr><td><strong>Instance / POD</strong></td><td>The physical cluster hosting many orgs.</td></tr>
+          <tr><td><strong>Hyperforce</strong></td><td>Running instances on public cloud, with data residency.</td></tr>
+          <tr><td><strong>Governor limits</strong></td><td>Per-transaction caps that stop noisy-neighbor resource abuse.</td></tr>
+          <tr><td><strong>LDV</strong></td><td>Large Data Volumes — the discipline of scaling within the shared DB.</td></tr>
+          <tr><td><strong>Noisy neighbor</strong></td><td>The risk that one tenant degrades others; the thing limits prevent.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ===== PHASE 8 ===== -->
+    <section class="phase" id="p8">
+      <div class="phase-head"><span class="phase-num">P08</span>
+        <div><h2>Common Mistakes — 60 of Them</h2><div class="sub">20 beginner · 20 experienced · 20 senior/architect. Misunderstanding the model is the root of most Salesforce failures.</div></div>
+      </div>
+
+      <h3>Top 20 — Beginner (misunderstanding the model)</h3>
+      <ol class="mlist">
+        <li>Believing each org gets its own private database and server. <span class="fix">→ It's one shared DB and server pool, partitioned by OrgID.</span></li>
+        <li>Assuming a custom object creates a real SQL table with real columns. <span class="fix">→ It's metadata + generic flex columns.</span></li>
+        <li>Expecting to connect directly to the underlying database. <span class="fix">→ No direct DB access exists; you use SOQL/DML only.</span></li>
+        <li>Thinking <code>SELECT *</code> works. <span class="fix">→ SOQL requires explicit fields; there's no physical column to splat.</span></li>
+        <li>Trying to install OS-level libraries or run shell commands. <span class="fix">→ You have no filesystem or OS access.</span></li>
+        <li>Assuming code can run on a schedule with unlimited resources. <span class="fix">→ Every async job is still governed.</span></li>
+        <li>Believing storage is unlimited. <span class="fix">→ Each org has a metered data/file storage quota.</span></li>
+        <li>Thinking your code runs in isolation with dedicated CPU. <span class="fix">→ CPU is shared; you get a per-transaction CPU budget.</span></li>
+        <li>Not realizing every query is auto-filtered by OrgID. <span class="fix">→ You literally cannot query another tenant.</span></li>
+        <li>Expecting sandbox performance to match production exactly. <span class="fix">→ Sandboxes run on shared sandbox instances; characteristics differ.</span></li>
+        <li>Assuming "multi-tenant" means slow or insecure. <span class="fix">→ Isolation is enforced at the kernel; it's bank-grade.</span></li>
+        <li>Thinking governor limits are bugs or arbitrary. <span class="fix">→ They're the deliberate price of shared infrastructure.</span></li>
+        <li>Believing admins can raise most governor limits per org. <span class="fix">→ Core per-transaction limits are fixed for everyone.</span></li>
+        <li>Confusing "metadata" with "data." <span class="fix">→ Metadata = your config/structure; data = records.</span></li>
+        <li>Assuming upgrades require your action or might silently break code. <span class="fix">→ They're automatic; you must test pre-release, but the kernel upgrades for you.</span></li>
+        <li>Expecting unlimited API calls. <span class="fix">→ Daily API limits scale by edition/licenses.</span></li>
+        <li>Thinking you can tune database indexes yourself. <span class="fix">→ Indexing is managed; you influence it via field types/External IDs.</span></li>
+        <li>Believing you can add hardware to fix slowness. <span class="fix">→ You can't; you redesign to be selective and bulk-safe.</span></li>
+        <li>Assuming two orgs can share records directly in the database. <span class="fix">→ Cross-org sharing requires integration, not DB access.</span></li>
+        <li>Thinking the OrgID is cosmetic. <span class="fix">→ It is the entire isolation mechanism.</span></li>
+      </ol>
+
+      <h3>Top 20 — Experienced (building without respecting the model)</h3>
+      <ol class="mlist amber">
+        <li>Writing non-selective SOQL on large objects. <span class="fix">→ Forces scans on shared tables; filter on indexed fields.</span></li>
+        <li>Not indexing fields used in <code>WHERE</code> clauses. <span class="fix">→ Use External Id/Unique, or request custom indexes for LDV.</span></li>
+        <li>Filtering on formula fields or nulls that defeat indexes. <span class="fix">→ Restructure to filter on real, indexed columns.</span></li>
+        <li>Ignoring skinny tables for wide, high-volume objects. <span class="fix">→ Skinny tables avoid costly joins to the field-overflow table.</span></li>
+        <li>Hardcoding OrgIDs, instance URLs, or record IDs. <span class="fix">→ Breaks on refresh/migration; use config or dynamic lookups.</span></li>
+        <li>Assuming integrations can read multiple orgs at once. <span class="fix">→ Each org is a separate authenticated endpoint.</span></li>
+        <li>Letting reports/queries scan everything with no selective filter. <span class="fix">→ Add indexed, selective predicates.</span></li>
+        <li>Ignoring the optimizer's selectivity thresholds on big tables. <span class="fix">→ Below the threshold the index is skipped → full scan.</span></li>
+        <li>Creating <strong>ownership skew</strong> (one user owns huge record counts). <span class="fix">→ Distribute ownership; it slows sharing recalculation.</span></li>
+        <li>Creating <strong>lookup skew</strong> (millions of children to one parent). <span class="fix">→ Spread references or redesign the relationship.</span></li>
+        <li>Bulk-loading without deferring sharing recalculation. <span class="fix">→ Use deferred sharing maintenance for big loads.</span></li>
+        <li>Storing large text in indexed fields. <span class="fix">→ Bloats pivot/index tables; keep indexed fields lean.</span></li>
+        <li>Treating SOQL like SQL (arbitrary joins, broad aggregations). <span class="fix">→ SOQL is relationship-based and limited by design.</span></li>
+        <li>Not designing for Large Data Volumes from day one. <span class="fix">→ Retro-fixing LDV is far harder than designing for it.</span></li>
+        <li>Assuming custom indexes are free and unlimited. <span class="fix">→ They carry cost and require Salesforce involvement on big orgs.</span></li>
+        <li>Holding a transaction open across a slow callout. <span class="fix">→ Locks and limits compound; use async/queueable patterns.</span></li>
+        <li>Not archiving aging data, so objects grow unbounded. <span class="fix">→ Archive to Big Objects; LDV degrades query performance over years.</span></li>
+        <li>Putting high-volume logs/events in standard objects, causing skew. <span class="fix">→ Use Big Objects or Platform Events instead.</span></li>
+        <li>Assuming sandbox timing/limits equal production. <span class="fix">→ Validate performance against representative data volumes.</span></li>
+        <li>Ignoring cross-instance latency in real-time integrations. <span class="fix">→ Design for network round-trips and async buffering.</span></li>
+      </ol>
+
+      <h3>Top 20 — Senior / Architect (system-design level)</h3>
+      <ol class="mlist red">
+        <li>Choosing Salesforce for workloads it's structurally wrong for (heavy OLTP, big compute, sub-ms latency). <span class="fix">→ Offload to a fit-for-purpose system; integrate.</span></li>
+        <li>Designing an architecture that fights the metadata model instead of leveraging it. <span class="fix">→ Embrace declarative + metadata-driven extension.</span></li>
+        <li>No data archiving/retention strategy for multi-year growth. <span class="fix">→ Plan Big Objects, off-platform archive, and purge cycles.</span></li>
+        <li>Ignoring data residency / instance region requirements. <span class="fix">→ Use Hyperforce regions; design org strategy accordingly.</span></li>
+        <li>Over-customizing such that managed-package or release upgrades break. <span class="fix">→ Keep within supported extension points; test pre-release.</span></li>
+        <li>Synchronous integrations that hold transactions open under load. <span class="fix">→ Use Platform Events, queueable, and async patterns.</span></li>
+        <li>Not buffering bulk + real-time on shared capacity. <span class="fix">→ Separate and stage spiky workloads asynchronously.</span></li>
+        <li>SLA promises that assume control over Salesforce's release timing. <span class="fix">→ Build to the 3×/year cadence and maintenance windows.</span></li>
+        <li>Wrong single-org vs. multi-org-of-record decision at scale. <span class="fix">→ Model data gravity, governance, and skew before deciding.</span></li>
+        <li>Data model that guarantees ownership/parent skew at volume. <span class="fix">→ Design relationships and ownership for distribution.</span></li>
+        <li>Treating Salesforce as a data warehouse or reporting engine for everything. <span class="fix">→ ETL to a warehouse; keep Salesforce operational.</span></li>
+        <li>Underestimating governor limits in batch/integration architecture. <span class="fix">→ Budget limits per transaction during design, not after.</span></li>
+        <li>Custom index strategy on LDV orgs without Salesforce input. <span class="fix">→ Engage Salesforce for big-data indexing and tuning.</span></li>
+        <li>Ignoring storage-based cost as data grows. <span class="fix">→ Model storage cost into the architecture and archive plan.</span></li>
+        <li>No org-level release/CI strategy accounting for metadata deploys + sandbox refresh. <span class="fix">→ Build a metadata-aware pipeline.</span></li>
+        <li>Not using Big Objects for genuinely high-volume historical data. <span class="fix">→ Big Objects scale to billions of rows off the main tables.</span></li>
+        <li>Assuming you can size hardware to a workload. <span class="fix">→ You size the design, not the servers.</span></li>
+        <li>Overlooking how sharing recalculation scales with data + rules. <span class="fix">→ Simplify sharing; defer maintenance for big operations.</span></li>
+        <li>Designing without understanding the multi-tenant optimizer's use of tenant stats. <span class="fix">→ Keep queries selective so the optimizer picks indexes.</span></li>
+        <li>Failing to plan for "the platform upgrades for everyone." <span class="fix">→ Continuous pre-release testing and change management.</span></li>
+      </ol>
+    </section>
+
+    <!-- ===== PHASE 9 ===== -->
+    <section class="phase" id="p9">
+      <div class="phase-head"><span class="phase-num">P09</span>
+        <div><h2>Debugging Real Production Issues</h2><div class="sub">How multi-tenant constraints actually surface in incidents — and how to diagnose them.</div></div>
+      </div>
+
+      <h3>Symptom → cause → fix</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>What you see</th><th>Multi-tenant root cause</th><th>How to fix</th></tr></thead>
+        <tbody>
+          <tr><td><code>System.QueryException: Non-selective query against large object type</code></td><td>A trigger/query filters on a non-indexed field on an object over the LDV threshold; the optimizer refuses a full scan.</td><td>Add a selective, indexed filter (External Id, Unique, indexed std field); request a custom index for LDV.</td></tr>
+          <tr><td>A query is fast in sandbox, slow/timeout in production</td><td>Production has millions of rows; the same query is non-selective at scale even though sandbox data was tiny.</td><td>Test against production-scale data; make filters selective; consider skinny tables.</td></tr>
+          <tr><td><code>Too many SOQL queries: 101</code> / <code>Too many DML statements: 151</code></td><td>Resource caps triggered — exactly the noisy-neighbor protection of the shared platform.</td><td>Bulkify: move queries/DML out of loops; use collections and Maps.</td></tr>
+          <tr><td>Record-save slows dramatically as data grows</td><td><strong>Data skew</strong> — too many children under one parent, or one owner owning too many records, forcing huge sharing/lock recalculation.</td><td>Redistribute ownership/parents; reduce skew; defer sharing maintenance during loads.</td></tr>
+          <tr><td><code>UNABLE_TO_LOCK_ROW</code> under load</td><td>Concurrent transactions contend for the same parent record's lock (skew amplifies this on shared infra).</td><td>Reduce skew; serialize updates; retry with backoff; reorder operations.</td></tr>
+          <tr><td>Behavior changed overnight with no deploy</td><td>A platform release upgraded the shared kernel for everyone over the weekend.</td><td>Check the release notes; test against pre-release going forward.</td></tr>
+          <tr><td>Integration hits <code>REQUEST_LIMIT_EXCEEDED</code></td><td>Org-wide daily API call allocation exhausted (a metered, shared resource).</td><td>Batch API calls, use Composite/Bulk API, add caching, raise allocation via licenses.</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="call gov">
+        <div class="ct">▲ The debugging mindset</div>
+        <p>When a Salesforce issue scales with <em>data volume</em> or <em>concurrency</em>, suspect the multi-tenant model first: a non-selective query on a shared table, a governor limit, or data skew. These three account for the majority of "it worked yesterday / it works in sandbox" production incidents.</p>
+      </div>
+
+      <h3>Tools to confirm it</h3>
+      <ul>
+        <li><strong>Query Plan tool</strong> (in the Developer Console) — shows the optimizer's cost and whether your query uses an index or scans. The single best instrument for selectivity problems.</li>
+        <li><strong>Debug logs</strong> with the <code class="inline">LIMIT_USAGE_FOR_NS</code> lines — shows exactly which governor limits a transaction consumed.</li>
+        <li><strong>Event Monitoring / Setup → Optimizer</strong> — surfaces slow queries and recommends indexes on large orgs.</li>
+        <li><strong>Salesforce Support / Customer-Centric Engineering</strong> — for custom indexes and skew remediation on true LDV orgs.</li>
+      </ul>
+    </section>
+
+    <!-- ===== PHASE 10 ===== -->
+    <section class="phase" id="p10">
+      <div class="phase-head"><span class="phase-num">P10</span>
+        <div><h2>Performance Optimization</h2><div class="sub">bad → better → best → architect. Every tier is really about being a good citizen on shared infrastructure.</div></div>
+      </div>
+
+      <h3>Worked example: "process all open invoices nightly"</h3>
+
+      <h4>① Bad — fights the model</h4>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">tier1_bad.cls</span></div><code><span class="cm">// Non-selective query + per-row processing in one synchronous transaction</span>
+<span class="ty">List</span>&lt;<span class="ty">Invoice__c</span>&gt; all = [<span class="kw">SELECT</span> Id, Status__c <span class="kw">FROM</span> Invoice__c]; <span class="cm">// scans everything</span>
+<span class="kw">for</span> (<span class="ty">Invoice__c</span> inv : all) {
+    <span class="kw">if</span> (inv.Status__c == <span class="st">'Open'</span>) {
+        <span class="kw">update</span> inv;          <span class="cm">// DML inside loop → 151st = fatal</span>
+    }
+}
+<span class="cm">// Dies on limits AND scans a shared table. Worst of all worlds.</span></code></pre>
+
+      <h4>② Better — bulkified &amp; filtered</h4>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">tier2_better.cls</span></div><code><span class="cm">// Filter in the query (selective) and DML once on a collection</span>
+<span class="ty">List</span>&lt;<span class="ty">Invoice__c</span>&gt; toUpdate = [
+    <span class="kw">SELECT</span> Id <span class="kw">FROM</span> Invoice__c <span class="kw">WHERE</span> Status__c = <span class="st">'Open'</span>   <span class="cm">// indexed, selective</span>
+];
+<span class="kw">for</span> (<span class="ty">Invoice__c</span> inv : toUpdate) { inv.Processed__c = <span class="kw">true</span>; }
+<span class="kw">update</span> toUpdate;   <span class="cm">// single bulk DML</span>
+<span class="cm">// Respects limits for moderate volumes. Still synchronous though.</span></code></pre>
+
+      <h4>③ Best — asynchronous &amp; chunked (Batch Apex)</h4>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">tier3_best.cls</span></div><code><span class="cm">// Batch Apex processes millions of rows in governed chunks</span>
+<span class="kw">global class</span> <span class="ty">InvoiceBatch</span> <span class="kw">implements</span> <span class="ty">Database.Batchable</span>&lt;<span class="ty">SObject</span>&gt; {
+    <span class="kw">global</span> <span class="ty">Database.QueryLocator</span> start(<span class="ty">Database.BatchableContext</span> bc) {
+        <span class="cm">// QueryLocator streams up to 50M rows without heap blowups</span>
+        <span class="kw">return</span> <span class="ty">Database</span>.getQueryLocator(
+            <span class="st">'SELECT Id FROM Invoice__c WHERE Status__c = \'Open\''</span>);
+    }
+    <span class="kw">global</span> <span class="kw">void</span> execute(<span class="ty">Database.BatchableContext</span> bc, <span class="ty">List</span>&lt;<span class="ty">Invoice__c</span>&gt; scope) {
+        <span class="kw">for</span> (<span class="ty">Invoice__c</span> inv : scope) inv.Processed__c = <span class="kw">true</span>;
+        <span class="kw">update</span> scope;   <span class="cm">// each chunk gets FRESH governor limits</span>
+    }
+    <span class="kw">global</span> <span class="kw">void</span> finish(<span class="ty">Database.BatchableContext</span> bc) { <span class="cm">/* notify */</span> }
+}
+<span class="cm">// Database.executeBatch(new InvoiceBatch(), 200);  // 200 rows/chunk</span></code></pre>
+
+      <h4>④ Architect — design so the work is smaller and smoother</h4>
+      <div class="call arch">
+        <div class="ct">✓ Architect tier</div>
+        <p>The best engineers reduce the work itself. Rather than scanning all invoices nightly: (1) <strong>capture state at the source</strong> — flip a flag when an invoice <em>becomes</em> open, so you process a small delta, not the whole object; (2) <strong>archive</strong> closed invoices to <strong>Big Objects</strong> so the operational object stays small and queries stay selective forever; (3) <strong>spread load</strong> with Platform Events or scheduled chunks so you never spike the shared instance; (4) <strong>index</strong> the driving field. The cheapest transaction is the one you never run.</p>
+      </div>
+
+      <h3>The performance ladder</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Tier</th><th>Move</th><th>What it respects about multi-tenancy</th></tr></thead>
+        <tbody>
+          <tr><td>Bad</td><td>Loop with DML/SOQL, no filter</td><td>Nothing — abuses shared CPU + DB.</td></tr>
+          <tr><td>Better</td><td>Selective query + bulk DML</td><td>Limits + index usage for moderate data.</td></tr>
+          <tr><td>Best</td><td>Async Batch with QueryLocator</td><td>Limits at scale; streams large data; fresh limits per chunk.</td></tr>
+          <tr><td>Architect</td><td>Delta processing + archiving + load-spreading</td><td>Keeps objects small and the instance calm permanently.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ===== PHASE 11 ===== -->
+    <section class="phase" id="p11">
+      <div class="phase-head"><span class="phase-num">P11</span>
+        <div><h2>Security &amp; Isolation</h2><div class="sub">Two distinct layers: cross-tenant isolation (the platform's job) and within-org data security (partly yours).</div></div>
+      </div>
+
+      <p>"Security" in a multi-tenant world means two very different things, and conflating them is a classic mistake.</p>
+
+      <h3>Layer 1 — Cross-tenant isolation (you cannot break it, and don't need to)</h3>
+      <p>This is the platform's foundational guarantee: <strong>Tenant A can never access Tenant B's data</strong>. It is enforced structurally, below your code:</p>
+      <ul>
+        <li>Every record row carries its owner's <strong>OrgID</strong>.</li>
+        <li>The query engine <strong>injects the current OrgID</strong> into every generated SQL statement. There is no API, no SOQL keyword, and no Apex call that can remove it.</li>
+        <li>Metadata is partitioned by OrgID too, so you can't even see another tenant's object or field definitions.</li>
+      </ul>
+      <div class="call arch">
+        <div class="ct">✓ Why this matters</div>
+        <p>Cross-tenant isolation is not something you configure or can weaken — it is woven into the kernel. This is precisely why regulated industries (banking, healthcare, government) trust a shared platform: the isolation is mathematical, not policy-based.</p>
+      </div>
+
+      <h3>Layer 2 — Within-org security (this is your responsibility in Apex)</h3>
+      <p>Inside a single org, not every user should see every record or field. This is where your Apex must cooperate with the platform's security model — and where Lesson 01's CRUD/FLS/sharing discussion lives:</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Control</th><th>What it governs</th><th>Apex implication</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Object permissions (CRUD)</strong></td><td>Whether a user can Create/Read/Update/Delete an object.</td><td>Apex runs in <em>system mode</em> by default and bypasses CRUD unless you enforce it.</td></tr>
+          <tr><td><strong>Field-level security (FLS)</strong></td><td>Whether a user can see/edit a specific field.</td><td>Enforce with <code>WITH USER_MODE</code>, <code>Security.stripInaccessible()</code>, or <code>Schema</code> checks.</td></tr>
+          <tr><td><strong>Sharing / record access</strong></td><td>Which <em>records</em> a user can see (OWD, roles, sharing rules).</td><td>Use <code>with sharing</code> on classes to respect record visibility.</td></tr>
+        </tbody>
+      </table></div>
+      <pre><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">SecureWithinOrg.cls</span></div><code><span class="cm">// 'with sharing' makes Apex respect the running user's record access</span>
+<span class="kw">public with sharing class</span> <span class="ty">InvoiceService</span> {
+    <span class="kw">public</span> <span class="ty">List</span>&lt;<span class="ty">Invoice__c</span>&gt; getMine() {
+        <span class="cm">// USER_MODE also enforces this user's CRUD + FLS, not just sharing</span>
+        <span class="kw">return</span> [<span class="kw">SELECT</span> Id, Amount__c <span class="kw">FROM</span> Invoice__c <span class="kw">WITH USER_MODE</span>];
+    }
+}</code></pre>
+      <div class="call gov">
+        <div class="ct">▲ The crucial distinction</div>
+        <p><strong>Cross-tenant isolation</strong> is automatic and unbreakable — the platform handles it. <strong>Within-org security</strong> is your job in Apex, because Apex defaults to system mode and will happily ignore CRUD/FLS/sharing unless you opt in. Don't confuse "no other company can see my data" (guaranteed) with "every user in my company sees the right records" (you must enforce).</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 12 ===== -->
+    <section class="phase" id="p12">
+      <div class="phase-head"><span class="phase-num">P12</span>
+        <div><h2>Interview Preparation</h2><div class="sub">What gets asked at each level, with model answers.</div></div>
+      </div>
+
+      <h3>Junior / entry</h3>
+      <div class="faq">
+        <details><summary><span class="q">Q</span>What is multi-tenant architecture?</summary><div class="ans"><p>One running copy of an application serving many customers (tenants) on shared hardware and a shared database, while keeping each customer's data and configuration fully isolated. In Salesforce, each customer is an org, isolated by OrgID. Analogy: an apartment building — shared structure, private locked units.</p></div></details>
+        <details><summary><span class="q">Q</span>How does Salesforce keep one tenant's data separate from another's?</summary><div class="ans"><p>Every record carries an OrgID, and the platform automatically injects the current OrgID into every query. There's no way in SOQL or Apex to remove that filter, so cross-tenant access is impossible by construction.</p></div></details>
+        <details><summary><span class="q">Q</span>Name two benefits of the multi-tenant model.</summary><div class="ans"><p>Automatic upgrades three times a year with no customer action, and instant provisioning / economies of scale (a new org is just metadata, no servers to buy). Either of: shared improvements, elastic capacity, central security/backups.</p></div></details>
+      </div>
+
+      <h3>Mid-level</h3>
+      <div class="faq">
+        <details><summary><span class="q">Q</span>Why do governor limits exist, and what's their connection to multi-tenancy?</summary><div class="ans"><p>Because CPU, memory, and the database are shared across all tenants on an instance, one tenant's runaway code could degrade everyone else (the "noisy neighbor" problem). Governor limits cap per-transaction resource use so no tenant can monopolize shared infrastructure. They are a direct consequence of sharing — the rent you pay for the platform's economics.</p></div></details>
+        <details><summary><span class="q">Q</span>How are custom objects and fields stored if the database is shared?</summary><div class="ans"><p>Via a metadata-driven model. Customizations aren't new tables/columns; they're metadata rows in a catalog (the UDD) describing your objects and fields. Actual values for all tenants sit in a few large generic tables using flexible value columns whose real types live in metadata. Pivot/index tables make indexing, uniqueness, and relationships work on top of that generic storage.</p></div></details>
+        <details><summary><span class="q">Q</span>What is a non-selective query and why does it matter more in production?</summary><div class="ans"><p>A query that filters on non-indexed fields (or matches too large a fraction of rows), forcing the optimizer toward a scan of a huge shared table. In sandbox with little data it's fine; in production with millions of rows it times out or throws a non-selective query exception. Fix by filtering on indexed/selective fields and using the Query Plan tool.</p></div></details>
+      </div>
+
+      <h3>Senior / Architect</h3>
+      <div class="faq">
+        <details><summary><span class="q">Q</span>When would you <em>not</em> choose Salesforce, given its architecture?</summary><div class="ans"><p>Workloads the multi-tenant model is structurally poor at: very high-volume transactional processing, heavy real-time compute, sub-millisecond latency, or massive analytical scans. The shared, governed environment caps resources and the generic data model isn't a warehouse. The right pattern is to keep Salesforce as the system of engagement and offload heavy compute/analytics to fit-for-purpose systems, integrating via APIs/events.</p></div></details>
+        <details><summary><span class="q">Q</span>How do you design for Large Data Volumes on Salesforce?</summary><div class="ans"><p>Keep operational objects small (archive aging data to Big Objects), ensure all driving queries are selective on indexed fields (External Ids, custom indexes), avoid data skew (distribute ownership and parent references), use skinny tables for wide high-volume objects, process asynchronously in governed chunks (Batch Apex with QueryLocator), defer sharing recalculation during big loads, and engage Salesforce for custom indexing on true LDV orgs.</p></div></details>
+        <details><summary><span class="q">Q</span>Explain data skew and its three forms.</summary><div class="ans"><p>Skew is an uneven distribution that forces expensive lock/sharing recalculation on shared infrastructure. <strong>Ownership skew:</strong> one user owns a very large number of records. <strong>Lookup skew:</strong> millions of child records point to a single parent. <strong>Account-data skew (parent-child):</strong> too many children under one account. All three cause locking contention (<code>UNABLE_TO_LOCK_ROW</code>) and slow recalculation; remedy by distributing records and references, and deferring sharing maintenance.</p></div></details>
+        <details><summary><span class="q">Q</span>What is Hyperforce and why does it matter architecturally?</summary><div class="ans"><p>Hyperforce is Salesforce's re-platforming of its multi-tenant stack onto public-cloud infrastructure (AWS/GCP/etc.). The tenant model is unchanged, but it enables data residency (data kept in a specific country/region to meet regulations) and more elastic, standardized scaling. For architects it changes <em>where</em> data lives and informs multi-region org strategy, without changing how isolation or governor limits work.</p></div></details>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 13 ===== -->
+    <section class="phase" id="p13">
+      <div class="phase-head"><span class="phase-num">P13</span>
+        <div><h2>Real Project Scenarios</h2><div class="sub">Apply the model to decisions you'll actually face on a delivery.</div></div>
+      </div>
+
+      <h3>Scenario A — "Our nightly job started failing after go-live"</h3>
+      <p><strong>Situation:</strong> A batch worked fine through UAT but throws non-selective query and lock errors a month after go-live. <strong>Why:</strong> Production data crossed LDV thresholds; the driving query isn't selective and one account owns most records (skew). <strong>Architect move:</strong> Add an indexed selective filter, redistribute ownership, switch to Batch Apex with a QueryLocator, and archive closed records to a Big Object so the object stops growing. Validate with the Query Plan tool against production-scale data.</p>
+
+      <h3>Scenario B — "Legal requires EU data to stay in the EU"</h3>
+      <p><strong>Situation:</strong> A global rollout must guarantee EU residents' data never leaves the EU. <strong>Why it's possible:</strong> Instances are region-bound and Hyperforce offers in-region hosting. <strong>Architect move:</strong> Provision the org/data residency on EU infrastructure, and design the org and integration topology so EU data is captured and processed in-region. The multi-tenant instance model turns a hard compliance requirement into a provisioning decision.</p>
+
+      <h3>Scenario C — "We want to sell our app to other companies"</h3>
+      <p><strong>Situation:</strong> Your team built a useful app and wants to distribute it. <strong>Why the model enables it:</strong> Customizations are portable metadata. <strong>Architect move:</strong> Package it as a <strong>managed package</strong> with a namespace and list it on AppExchange. The same metadata installs into each subscriber org, runs isolated by OrgID, and your namespace prevents collisions with subscriber components — all because the platform is metadata-driven and multi-tenant.</p>
+
+      <h3>Scenario D — "Should everything live in one giant org?"</h3>
+      <p><strong>Situation:</strong> Leadership wants every business unit, globally, in a single org for a 360° customer view. <strong>Tension:</strong> One org maximizes data sharing but concentrates skew, governance complexity, storage cost, and release-coordination risk on shared infrastructure. <strong>Architect move:</strong> Evaluate single-org-of-record vs. multi-org with integration by modeling data gravity, skew at projected volumes, regional/residency needs, and team autonomy — then decide deliberately rather than defaulting. There's no universally right answer; the multi-tenant constraints (skew, limits, residency) are the deciding variables.</p>
+
+      <div class="call arch">
+        <div class="ct">✓ The throughline</div>
+        <p>Notice every scenario reduces to the same root question: <em>how do I work with shared, governed, metadata-driven infrastructure rather than against it?</em> That is the entire job of a Salesforce architect.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 14 ===== -->
+    <section class="phase" id="p14">
+      <div class="phase-head"><span class="phase-num">P14</span>
+        <div><h2>Best Practices (and the "Why")</h2><div class="sub">Rules of thumb are useless without the reasoning. Here's both.</div></div>
+      </div>
+      <div class="tbl"><table>
+        <thead><tr><th>Practice</th><th>Why it follows from multi-tenancy</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Bulkify everything; never put SOQL/DML in loops</strong></td><td>The database and CPU are shared; per-transaction limits exist to stop monopolization. Set-based code is the only design allowed to scale.</td></tr>
+          <tr><td><strong>Filter on indexed, selective fields</strong></td><td>Generic flex columns aren't directly indexable; pivot/index tables are. Selective filters let the optimizer use an index instead of scanning a giant shared table.</td></tr>
+          <tr><td><strong>Design for Large Data Volumes from day one</strong></td><td>Objects grow for years on shared tables; a query that's fine at 10k rows is fatal at 10M. Retro-fitting LDV is brutal.</td></tr>
+          <tr><td><strong>Archive aging data (Big Objects / off-platform)</strong></td><td>Keeps operational objects small so queries stay selective and storage cost stays controlled.</td></tr>
+          <tr><td><strong>Avoid data skew (distribute ownership &amp; parents)</strong></td><td>Skew forces expensive lock/sharing recalculation on shared infrastructure, causing lock errors and slow saves.</td></tr>
+          <tr><td><strong>Process heavy work asynchronously (Batch/Queueable/Platform Events)</strong></td><td>Async chunks each get fresh limits and smooth load on the shared instance instead of spiking it.</td></tr>
+          <tr><td><strong>Never hardcode OrgIDs, instance URLs, or record IDs</strong></td><td>They change across sandboxes, refreshes, and migrations; the tenant boundary and environment must stay configurable.</td></tr>
+          <tr><td><strong>Test against production-scale data, not empty sandboxes</strong></td><td>Sandboxes hide selectivity and skew problems that only appear at volume on shared tables.</td></tr>
+          <tr><td><strong>Test against the pre-release every cycle</strong></td><td>The shared kernel upgrades for everyone 3×/year; you don't control timing, so you must validate ahead.</td></tr>
+          <tr><td><strong>Enforce CRUD/FLS/sharing in Apex (USER_MODE / with sharing)</strong></td><td>Cross-tenant isolation is automatic, but within-org security is your job — Apex defaults to system mode.</td></tr>
+          <tr><td><strong>Keep transactions short; don't hold them open across callouts</strong></td><td>Locks and limits compound on shared infra; long transactions amplify contention for everyone.</td></tr>
+          <tr><td><strong>Use Big Objects / Platform Events for high-volume data &amp; logs</strong></td><td>Standard objects on the shared tables aren't built for billions of rows or firehose event volumes.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ===== PHASE 15 ===== -->
+    <section class="phase" id="p15">
+      <div class="phase-head"><span class="phase-num">P15</span>
+        <div><h2>Hidden Details &amp; Traps</h2><div class="sub">The non-obvious truths that separate people who "use Salesforce" from people who understand it.</div></div>
+      </div>
+
+      <div class="call trap">
+        <div class="ct">✖ Trap 1 — "My custom object is a real table"</div>
+        <p>It isn't. There's no physical <code class="inline">Invoice__c</code> table with an <code class="inline">Amount__c</code> column. It's metadata plus generic value columns shared with every other tenant's objects. This is <em>why</em> <code class="inline">SELECT *</code> doesn't exist and why selectivity is governed.</p>
+      </div>
+      <div class="call trap">
+        <div class="ct">✖ Trap 2 — "It works in sandbox, so it'll work in production"</div>
+        <p>The most expensive false belief in the ecosystem. Selectivity and skew problems are <em>invisible</em> at low data volume. The same query against millions of shared rows behaves completely differently. Always test at scale.</p>
+      </div>
+      <div class="call trap">
+        <div class="ct">✖ Trap 3 — "Governor limits are configurable annoyances"</div>
+        <p>Core per-transaction limits are fixed and identical for every tenant precisely so no one can buy their way to monopolizing shared resources. You design within them; you don't negotiate them.</p>
+      </div>
+      <div class="call trap">
+        <div class="ct">✖ Trap 4 — Confusing isolation with security</div>
+        <p>Cross-tenant isolation (no other company sees your data) is automatic and unbreakable. Within-org security (the right users see the right records/fields) is <em>your</em> responsibility in Apex, because Apex runs in system mode by default. People assume the platform handles both; it doesn't handle the second one for you.</p>
+      </div>
+      <div class="call trap">
+        <div class="ct">✖ Trap 5 — Ignoring data skew until it's an outage</div>
+        <p>Skew (one owner or parent with millions of related records) doesn't error early — it slowly poisons lock and sharing performance until saves start failing under concurrency. By then it's embedded in your data model. Design distribution in from the start.</p>
+      </div>
+      <div class="call trap">
+        <div class="ct">✖ Trap 6 — "More users / more data → just add hardware"</div>
+        <p>You have no hardware lever. On shared infrastructure you scale by <em>design</em> — selectivity, async, archiving, skew avoidance — not by provisioning. The instinct from single-tenant systems is exactly wrong here.</p>
+      </div>
+      <div class="call note">
+        <div class="ct">● Subtle but useful</div>
+        <p>The same shared-kernel design is <em>why</em> features ship to everyone simultaneously, <em>why</em> the AppExchange ecosystem can exist (portable metadata), and <em>why</em> a tiny startup gets the same battle-tested infrastructure as a global bank. The constraints and the superpowers come from one identical root.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 16 ===== -->
+    <section class="phase" id="p16">
+      <div class="phase-head"><span class="phase-num">P16</span>
+        <div><h2>50 Frequently Asked Questions</h2><div class="sub">Rapid-fire clarifications. Click any to expand.</div></div>
+      </div>
+      <div class="faq">
+        <details><summary><span class="q">01</span>What exactly is a "tenant" in Salesforce?</summary><div class="ans"><p>One customer's isolated environment — an org. All orgs share the platform but each is walled off by OrgID.</p></div></details>
+        <details><summary><span class="q">02</span>Is multi-tenant the same as cloud?</summary><div class="ans"><p>No. Cloud means delivered over the internet; multi-tenant means one shared instance serves many customers. You can have single-tenant cloud, but Salesforce is multi-tenant cloud.</p></div></details>
+        <details><summary><span class="q">03</span>Does each org have its own database?</summary><div class="ans"><p>No — orgs on an instance share one database; rows are partitioned logically by OrgID.</p></div></details>
+        <details><summary><span class="q">04</span>How is my data kept private from other companies?</summary><div class="ans"><p>The OrgID is auto-injected into every query by the kernel; there's no way to access another tenant's rows.</p></div></details>
+        <details><summary><span class="q">05</span>What is metadata vs. data?</summary><div class="ans"><p>Metadata = your configuration/structure (objects, fields, code, layouts). Data = the actual records. Customizations are metadata, not new tables.</p></div></details>
+        <details><summary><span class="q">06</span>What is the UDD?</summary><div class="ans"><p>The Universal Data Dictionary — metadata catalog tables that describe every tenant's objects, fields, and types so the shared runtime knows how to behave.</p></div></details>
+        <details><summary><span class="q">07</span>Why can't I run <code>SELECT *</code>?</summary><div class="ans"><p>There are no per-object physical columns to splat — fields map to generic value columns typed by metadata. SOQL requires explicit fields.</p></div></details>
+        <details><summary><span class="q">08</span>What are flex columns?</summary><div class="ans"><p>Generic value columns in the shared data tables that store many tenants' field values; the true datatype is recorded in metadata and applied at runtime.</p></div></details>
+        <details><summary><span class="q">09</span>What are pivot tables here?</summary><div class="ans"><p>Specialized typed side-tables that copy indexed/unique/relationship values into indexable columns so queries can be fast despite generic storage.</p></div></details>
+        <details><summary><span class="q">10</span>Why do governor limits exist?</summary><div class="ans"><p>Shared CPU/memory/DB means one tenant's runaway code could harm others; limits cap per-transaction usage to prevent that.</p></div></details>
+        <details><summary><span class="q">11</span>Can an admin raise governor limits?</summary><div class="ans"><p>Core per-transaction limits are fixed for all tenants. Some allocations (API calls, storage) scale by edition/licenses, but the key code limits do not.</p></div></details>
+        <details><summary><span class="q">12</span>What is the "noisy neighbor" problem?</summary><div class="ans"><p>The risk that one tenant's heavy usage degrades performance for others on shared infrastructure. Governor limits and the optimizer exist to prevent it.</p></div></details>
+        <details><summary><span class="q">13</span>What is an instance or POD?</summary><div class="ans"><p>A self-contained cluster of app servers plus a database that hosts a defined set of orgs (e.g., NA123). Many instances exist worldwide.</p></div></details>
+        <details><summary><span class="q">14</span>What is Hyperforce?</summary><div class="ans"><p>Salesforce's re-architecture to run its multi-tenant stack on public cloud (AWS/GCP/etc.), enabling data residency and elastic scaling. The tenant model is unchanged.</p></div></details>
+        <details><summary><span class="q">15</span>Is a sandbox a separate tenant?</summary><div class="ans"><p>Yes — a sandbox is a separate org (often on dedicated sandbox instances) used for development and testing.</p></div></details>
+        <details><summary><span class="q">16</span>Why do my customizations survive upgrades?</summary><div class="ans"><p>Because they're metadata layered on top of the shared kernel. Salesforce upgrades the kernel; your metadata stays intact.</p></div></details>
+        <details><summary><span class="q">17</span>How often does Salesforce upgrade?</summary><div class="ans"><p>Three major releases per year — Spring, Summer, Winter — applied to all tenants on a weekend.</p></div></details>
+        <details><summary><span class="q">18</span>Can a release break my code?</summary><div class="ans"><p>Behavior can change. That's why you test against the pre-release/sandbox preview before it reaches production.</p></div></details>
+        <details><summary><span class="q">19</span>What is a non-selective query?</summary><div class="ans"><p>A query filtering on non-indexed fields or matching too many rows, pushing the optimizer toward scanning a huge shared table. It fails at scale.</p></div></details>
+        <details><summary><span class="q">20</span>How do I make a query selective?</summary><div class="ans"><p>Filter on indexed fields (primary keys, External Ids, unique fields, certain standard fields, or custom indexes) and keep the matched fraction small.</p></div></details>
+        <details><summary><span class="q">21</span>What auto-creates an index?</summary><div class="ans"><p>Primary keys, foreign keys (lookups/master-detail), Name, audit fields, and fields marked Unique or External Id. Others can get custom indexes.</p></div></details>
+        <details><summary><span class="q">22</span>What are Large Data Volumes (LDV)?</summary><div class="ans"><p>Orgs/objects with enough records (often millions+) that selectivity, skew, and indexing materially affect performance.</p></div></details>
+        <details><summary><span class="q">23</span>What is data skew?</summary><div class="ans"><p>Uneven distribution — e.g., one owner or parent with a huge number of related records — that forces costly lock/sharing recalculation.</p></div></details>
+        <details><summary><span class="q">24</span>What are the forms of skew?</summary><div class="ans"><p>Ownership skew (one user owns too many records), lookup skew (too many children to one referenced record), and account/parent-child skew.</p></div></details>
+        <details><summary><span class="q">25</span>What causes <code>UNABLE_TO_LOCK_ROW</code>?</summary><div class="ans"><p>Concurrent transactions contending for the same record's lock, frequently amplified by skew on shared infrastructure.</p></div></details>
+        <details><summary><span class="q">26</span>What is a skinny table?</summary><div class="ans"><p>A Salesforce-maintained optimized table holding frequently-used fields for a large object, avoiding costly joins to the field-overflow store. Enabled via Support.</p></div></details>
+        <details><summary><span class="q">27</span>What are Big Objects?</summary><div class="ans"><p>A storage type for billions of records that lives outside the standard data tables, ideal for archives and high-volume history.</p></div></details>
+        <details><summary><span class="q">28</span>What are Platform Events?</summary><div class="ans"><p>An event-bus mechanism for asynchronous, decoupled messaging — useful to smooth load and integrate without holding transactions open.</p></div></details>
+        <details><summary><span class="q">29</span>Does SOQL equal SQL?</summary><div class="ans"><p>No. SOQL is a relationship-based query language compiled to tenant-aware SQL; it lacks arbitrary joins and many SQL features by design.</p></div></details>
+        <details><summary><span class="q">30</span>Who translates SOQL to SQL?</summary><div class="ans"><p>Salesforce's multi-tenant-aware query optimizer, which also injects the OrgID and uses tenant-specific statistics to choose indexes.</p></div></details>
+        <details><summary><span class="q">31</span>Can I access the database directly?</summary><div class="ans"><p>No. There's no direct DB connection; all access is through SOQL/SOSL/DML and APIs.</p></div></details>
+        <details><summary><span class="q">32</span>Can I read the file system or run OS commands?</summary><div class="ans"><p>No. Apex has no filesystem or OS access — another consequence of running in a shared, sandboxed environment.</p></div></details>
+        <details><summary><span class="q">33</span>Is my storage unlimited?</summary><div class="ans"><p>No. Each org has data and file storage allocations based on edition and licenses; exceeding them requires more storage or archiving.</p></div></details>
+        <details><summary><span class="q">34</span>How does multi-tenancy help cost?</summary><div class="ans"><p>The expense of a world-class datacenter and operations is divided across all tenants, making enterprise infrastructure affordable.</p></div></details>
+        <details><summary><span class="q">35</span>What is a managed package?</summary><div class="ans"><p>A distributable bundle of metadata (with a namespace) an ISV installs into many subscriber orgs — possible because customizations are portable metadata.</p></div></details>
+        <details><summary><span class="q">36</span>Why does AppExchange work technically?</summary><div class="ans"><p>Because apps are metadata that installs per-org and runs isolated by OrgID, with namespaces preventing collisions with subscriber components.</p></div></details>
+        <details><summary><span class="q">37</span>Does multi-tenancy mean weaker security?</summary><div class="ans"><p>No. Isolation is enforced in the kernel and trusted by banks, healthcare, and governments. Shared ≠ insecure.</p></div></details>
+        <details><summary><span class="q">38</span>Why does Apex default to system mode?</summary><div class="ans"><p>For platform automation to function across contexts. The consequence is that you must explicitly enforce within-org CRUD/FLS/sharing in your code.</p></div></details>
+        <details><summary><span class="q">39</span>How do I enforce within-org security in Apex?</summary><div class="ans"><p>Use <code>with sharing</code>, <code>WITH USER_MODE</code> in SOQL/DML, <code>Security.stripInaccessible()</code>, and Schema describe checks for CRUD/FLS.</p></div></details>
+        <details><summary><span class="q">40</span>What's the OrgID format?</summary><div class="ans"><p>A 15-character case-sensitive ID (also expressed as an 18-character case-safe version) that uniquely identifies the org and tags its data.</p></div></details>
+        <details><summary><span class="q">41</span>Can two orgs share data directly?</summary><div class="ans"><p>Not at the database level. They integrate via APIs, events, or tools like Salesforce Connect — never by direct cross-org DB access.</p></div></details>
+        <details><summary><span class="q">42</span>Why is bulkification mandatory?</summary><div class="ans"><p>Set-based operations stay within per-transaction limits on shared resources; row-by-row code does not and will fail at volume.</p></div></details>
+        <details><summary><span class="q">43</span>What's the Query Plan tool?</summary><div class="ans"><p>A Developer Console feature showing the optimizer's cost and whether a query uses an index or scans — the key instrument for selectivity tuning.</p></div></details>
+        <details><summary><span class="q">44</span>What is Divisions?</summary><div class="ans"><p>A feature to partition very large orgs' data into logical segments to improve query and report performance at extreme scale.</p></div></details>
+        <details><summary><span class="q">45</span>Does Hyperforce change governor limits?</summary><div class="ans"><p>No. It changes the underlying infrastructure and enables residency; the tenant isolation and limit model are the same.</p></div></details>
+        <details><summary><span class="q">46</span>Why test at production data scale?</summary><div class="ans"><p>Because selectivity and skew issues are invisible with small datasets but fatal with millions of shared rows.</p></div></details>
+        <details><summary><span class="q">47</span>Is Salesforce a good data warehouse?</summary><div class="ans"><p>No. It's a system of engagement; bulk analytics and massive scans belong in a dedicated warehouse, fed by ETL.</p></div></details>
+        <details><summary><span class="q">48</span>How do async jobs relate to limits?</summary><div class="ans"><p>Each async transaction (Batch chunk, Queueable, future) gets its own fresh set of governor limits, which is why heavy work goes async.</p></div></details>
+        <details><summary><span class="q">49</span>What single idea explains the most about Salesforce?</summary><div class="ans"><p>"Shared, governed, metadata-driven infrastructure." Almost every rule, benefit, and constraint derives from it.</p></div></details>
+        <details><summary><span class="q">50</span>How does this connect to Apex specifically?</summary><div class="ans"><p>Apex is the code you're allowed to run inside this shared building. Multi-tenancy is the reason Apex is compiled to metadata, governed by limits, isolated by OrgID, and defaulted to system mode.</p></div></details>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 17 ===== -->
+    <section class="phase" id="p17">
+      <div class="phase-head"><span class="phase-num">P17</span>
+        <div><h2>Knowledge Check</h2><div class="sub">20 MCQ · 10 coding · 10 scenario · 5 debugging · 5 architecture. Attempt first — solutions are hidden until you click.</div></div>
+      </div>
+
+      <h3>Part A — 20 Multiple Choice</h3>
+      <div class="faq">
+        <details><summary><span class="q">MCQ 01</span>Multi-tenant architecture means: (a) one copy of the app per customer (b) one shared app serving many isolated customers (c) many apps for one customer (d) no database</summary><div class="ans"><p><strong>(b).</strong> A single running application and shared infrastructure serve many tenants, each isolated.</p></div></details>
+        <details><summary><span class="q">MCQ 02</span>Tenant isolation in Salesforce is enforced primarily by: (a) separate databases (b) firewalls (c) OrgID injected into every query (d) the user's password</summary><div class="ans"><p><strong>(c).</strong> The kernel auto-injects the OrgID into all generated SQL; it cannot be removed.</p></div></details>
+        <details><summary><span class="q">MCQ 03</span>A custom object in Salesforce is stored as: (a) a new physical SQL table (b) a flat file (c) metadata plus generic value columns (d) an XML document on disk</summary><div class="ans"><p><strong>(c).</strong> Metadata describes it; values live in shared generic columns typed by metadata.</p></div></details>
+        <details><summary><span class="q">MCQ 04</span>Governor limits exist mainly to: (a) increase revenue (b) prevent one tenant from harming others on shared resources (c) slow developers down (d) enforce coding style</summary><div class="ans"><p><strong>(b).</strong> They cap per-transaction resource use to prevent noisy-neighbor degradation.</p></div></details>
+        <details><summary><span class="q">MCQ 05</span>The UDD is: (a) a UI framework (b) the Universal Data Dictionary metadata catalog (c) a deployment tool (d) a debug log</summary><div class="ans"><p><strong>(b).</strong> Metadata catalog tables describing every tenant's objects and fields.</p></div></details>
+        <details><summary><span class="q">MCQ 06</span><code>SELECT *</code> isn't allowed in SOQL because: (a) it's deprecated (b) there are no per-object physical columns to splat (c) it's too slow (d) it returns too much</summary><div class="ans"><p><strong>(b).</strong> Fields map to generic value columns; SOQL needs explicit fields.</p></div></details>
+        <details><summary><span class="q">MCQ 07</span>Which can auto-create an index? (a) a long text area (b) a field marked External Id/Unique (c) a formula field (d) a picklist always</summary><div class="ans"><p><strong>(b).</strong> External Id/Unique fields are indexed (as are PKs, FKs, Name, audit fields).</p></div></details>
+        <details><summary><span class="q">MCQ 08</span>A non-selective query on a large object will: (a) always be fast (b) push the optimizer toward a costly scan and may error (c) be auto-cached (d) bypass limits</summary><div class="ans"><p><strong>(b).</strong> Without selectivity it scans huge shared tables and can throw a non-selective exception.</p></div></details>
+        <details><summary><span class="q">MCQ 09</span>Ownership skew refers to: (a) tilted screens (b) one user owning a very large number of records (c) skewed picklists (d) uneven CPU</summary><div class="ans"><p><strong>(b).</strong> It forces expensive sharing/lock recalculation.</p></div></details>
+        <details><summary><span class="q">MCQ 10</span>An instance (POD) is: (a) a single server (b) a cluster of app servers + DB hosting many orgs (c) one org (d) a sandbox only</summary><div class="ans"><p><strong>(b).</strong> Many orgs share one instance; many instances exist globally.</p></div></details>
+        <details><summary><span class="q">MCQ 11</span>Hyperforce primarily enables: (a) faster Apex syntax (b) running the multi-tenant stack on public cloud with data residency (c) removing governor limits (d) single-tenant mode</summary><div class="ans"><p><strong>(b).</strong> Public-cloud infrastructure + in-region data; tenant model unchanged.</p></div></details>
+        <details><summary><span class="q">MCQ 12</span>Salesforce upgrades happen: (a) only when you click upgrade (b) 3 times a year for all tenants (c) never (d) monthly per org</summary><div class="ans"><p><strong>(b).</strong> Spring, Summer, Winter — applied to everyone on the shared kernel.</p></div></details>
+        <details><summary><span class="q">MCQ 13</span>Your customizations survive upgrades because they are: (a) backed up nightly (b) metadata layered over the shared kernel (c) recompiled by you (d) stored locally</summary><div class="ans"><p><strong>(b).</strong> The kernel upgrades; your metadata persists.</p></div></details>
+        <details><summary><span class="q">MCQ 14</span>Big Objects are for: (a) large images (b) billions of records outside the standard tables (c) big Apex classes (d) bulk emails</summary><div class="ans"><p><strong>(b).</strong> High-volume storage ideal for archives/history.</p></div></details>
+        <details><summary><span class="q">MCQ 15</span>Cross-tenant data isolation is: (a) configurable per org (b) automatic and unbreakable in the kernel (c) your code's job (d) optional</summary><div class="ans"><p><strong>(b).</strong> Structural; you can't weaken it and don't need to.</p></div></details>
+        <details><summary><span class="q">MCQ 16</span>Within-org field security (FLS) in Apex is: (a) automatic always (b) your responsibility because Apex defaults to system mode (c) impossible (d) handled by OrgID</summary><div class="ans"><p><strong>(b).</strong> Enforce via USER_MODE / stripInaccessible / describe checks.</p></div></details>
+        <details><summary><span class="q">MCQ 17</span>SOQL differs from SQL because it: (a) supports arbitrary joins (b) is relationship-based and compiled to tenant-aware SQL (c) writes to disk (d) ignores OrgID</summary><div class="ans"><p><strong>(b).</strong> Limited by design; OrgID is injected during translation.</p></div></details>
+        <details><summary><span class="q">MCQ 18</span>Each async transaction (e.g., a Batch chunk) gets: (a) shared limits with the caller (b) its own fresh governor limits (c) no limits (d) double limits</summary><div class="ans"><p><strong>(b).</strong> Fresh limits per chunk — the reason heavy work goes async.</p></div></details>
+        <details><summary><span class="q">MCQ 19</span>"It works in sandbox but fails in production" is most often caused by: (a) different syntax (b) data volume exposing selectivity/skew issues (c) a typo (d) browser cache</summary><div class="ans"><p><strong>(b).</strong> Low-volume sandboxes hide LDV problems.</p></div></details>
+        <details><summary><span class="q">MCQ 20</span>The single phrase summarizing the platform is: (a) "fast and cheap" (b) "shared, governed, metadata-driven" (c) "single-tenant cloud" (d) "unlimited resources"</summary><div class="ans"><p><strong>(b).</strong> Nearly every rule and benefit derives from it.</p></div></details>
+      </div>
+
+      <h3>Part B — 10 Coding Questions</h3>
+      <div class="faq">
+        <details><summary><span class="q">CODE 01</span>Rewrite a loop that queries Contacts per Account into one bulk query.</summary><div class="ans"><p>Query once with <code>WHERE AccountId IN :acctIds</code> and group results into a <code>Map&lt;Id, List&lt;Contact&gt;&gt;</code>. One SOQL handles any number of accounts.</p></div></details>
+        <details><summary><span class="q">CODE 02</span>Write a selective SOQL to find open invoices by an indexed External Id field <code>Legacy_Id__c</code>.</summary><div class="ans"><p><code>[SELECT Id FROM Invoice__c WHERE Legacy_Id__c = :extId]</code> — filtering on an External Id (indexed) keeps it selective even at LDV.</p></div></details>
+        <details><summary><span class="q">CODE 03</span>Show the skeleton of a Batch Apex class to process millions of records.</summary><div class="ans"><p>Implement <code>Database.Batchable&lt;SObject&gt;</code> with <code>start()</code> returning a <code>QueryLocator</code>, <code>execute()</code> doing bulk DML per scope, and <code>finish()</code> for cleanup. Invoke with <code>Database.executeBatch(job, 200)</code>.</p></div></details>
+        <details><summary><span class="q">CODE 04</span>Make an Apex method respect the running user's record access.</summary><div class="ans"><p>Declare the class <code>with sharing</code> and/or query <code>WITH USER_MODE</code> so sharing (and CRUD/FLS under USER_MODE) is enforced.</p></div></details>
+        <details><summary><span class="q">CODE 05</span>Strip fields the user can't access before returning records.</summary><div class="ans"><p>Use <code>SObjectAccessDecision d = Security.stripInaccessible(AccessType.READABLE, records);</code> then return <code>d.getRecords()</code>.</p></div></details>
+        <details><summary><span class="q">CODE 06</span>Avoid hardcoding a record type / org-specific Id in Apex.</summary><div class="ans"><p>Look it up dynamically, e.g. via <code>Schema.SObjectType.Account.getRecordTypeInfosByDeveloperName()</code> or Custom Metadata, instead of pasting a 15/18-char Id.</p></div></details>
+        <details><summary><span class="q">CODE 07</span>Query only records this user can see, then count by owner safely at scale.</summary><div class="ans"><p>Use an aggregate query <code>SELECT OwnerId, COUNT(Id) FROM ... GROUP BY OwnerId</code> with a selective <code>WHERE</code>; aggregates avoid pulling all rows into heap.</p></div></details>
+        <details><summary><span class="q">CODE 08</span>Defer expensive work off the save transaction.</summary><div class="ans"><p>Publish a Platform Event or enqueue a <code>Queueable</code> from the trigger, so the heavy processing runs asynchronously with fresh limits rather than inline.</p></div></details>
+        <details><summary><span class="q">CODE 09</span>Write a query that stays selective by avoiding a formula-field filter.</summary><div class="ans"><p>Replace a filter on a non-deterministic formula with a filter on a stored, indexed field that the trigger maintains — formulas generally aren't indexable.</p></div></details>
+        <details><summary><span class="q">CODE 10</span>Process a 50M-row object without a heap error in <code>start()</code>.</summary><div class="ans"><p>Return a <code>Database.QueryLocator</code> (not a <code>List</code>) from Batch <code>start()</code>; the locator streams rows in chunks instead of materializing all of them.</p></div></details>
+      </div>
+
+      <h3>Part C — 10 Scenario Questions</h3>
+      <div class="faq">
+        <details><summary><span class="q">SCEN 01</span>A nightly batch passes UAT but fails a month after go-live with non-selective errors. First two moves?</summary><div class="ans"><p>Run the Query Plan tool against production-scale data; add an indexed selective filter (and check for skew on the driving relationship).</p></div></details>
+        <details><summary><span class="q">SCEN 02</span>Legal requires EU data to remain in the EU. How does the architecture help?</summary><div class="ans"><p>Instances are region-bound and Hyperforce offers in-region hosting; provision org/data residency in the EU and design integrations to keep EU data in-region.</p></div></details>
+        <details><summary><span class="q">SCEN 03</span>You want to sell your app to many companies. What do you build?</summary><div class="ans"><p>A managed package with a namespace, listed on AppExchange; the same metadata installs per subscriber org, isolated by OrgID.</p></div></details>
+        <details><summary><span class="q">SCEN 04</span>Leadership wants every global BU in one org for a 360° view. What do you weigh?</summary><div class="ans"><p>Data gravity vs. skew, governor/limit pressure, storage cost, residency, governance, and release coordination — model single-org-of-record vs. multi-org-with-integration before deciding.</p></div></details>
+        <details><summary><span class="q">SCEN 05</span>Saves start failing with lock errors under concurrency at month-end. Likely cause?</summary><div class="ans"><p>Data skew (one parent/owner with many related records) causing lock contention; redistribute and defer sharing recalculation.</p></div></details>
+        <details><summary><span class="q">SCEN 06</span>An integration suddenly returns REQUEST_LIMIT_EXCEEDED. What happened and fixes?</summary><div class="ans"><p>The org's daily API allocation (a metered shared resource) was exhausted; batch calls (Composite/Bulk API), add caching, or increase allocation via licenses.</p></div></details>
+        <details><summary><span class="q">SCEN 07</span>Behavior changed overnight with no deployment. Why?</summary><div class="ans"><p>A platform release upgraded the shared kernel for all tenants; check release notes and adopt pre-release testing.</p></div></details>
+        <details><summary><span class="q">SCEN 08</span>A query returns this user data that they shouldn't see. What's wrong?</summary><div class="ans"><p>Apex ran in system mode and bypassed sharing/FLS; add <code>with sharing</code> / <code>WITH USER_MODE</code> / stripInaccessible.</p></div></details>
+        <details><summary><span class="q">SCEN 09</span>An object has grown to 80M rows and everything is slowing down. Strategy?</summary><div class="ans"><p>Archive aging data to Big Objects, ensure selective indexed queries, consider skinny tables/divisions, and move heavy processing to async deltas.</p></div></details>
+        <details><summary><span class="q">SCEN 10</span>You need heavy analytics over all records. Where should it run?</summary><div class="ans"><p>Not in Salesforce as a warehouse — ETL to a dedicated analytics platform and keep Salesforce operational; integrate results back as needed.</p></div></details>
+      </div>
+
+      <h3>Part D — 5 Debugging Questions</h3>
+      <div class="faq">
+        <details><summary><span class="q">DEBUG 01</span><code>Too many SOQL queries: 101</code> in a trigger. Root cause &amp; fix?</summary><div class="ans"><p>SOQL inside a loop. Move the query out of the loop and filter with <code>IN</code> on a collection (bulkify).</p></div></details>
+        <details><summary><span class="q">DEBUG 02</span><code>Non-selective query against large object type</code>. What now?</summary><div class="ans"><p>Add a selective, indexed predicate; verify with the Query Plan tool; request a custom index if needed for LDV.</p></div></details>
+        <details><summary><span class="q">DEBUG 03</span><code>UNABLE_TO_LOCK_ROW</code> under concurrent load. Diagnose.</summary><div class="ans"><p>Lock contention from skew/concurrency on a shared parent. Reduce skew, serialize/retry with backoff, reorder operations to minimize contention.</p></div></details>
+        <details><summary><span class="q">DEBUG 04</span>A debug log shows high LIMIT_USAGE on DML. How do you interpret it?</summary><div class="ans"><p>It reports how much of each governor limit the transaction consumed; high DML usage signals you should batch DML and remove DML from loops.</p></div></details>
+        <details><summary><span class="q">DEBUG 05</span>A report/query times out only in production. First instrument to use?</summary><div class="ans"><p>The Query Plan tool to check index usage and selectivity at production scale; then the Optimizer/Event Monitoring for slow-query insight.</p></div></details>
+      </div>
+
+      <h3>Part E — 5 Architecture Questions</h3>
+      <div class="faq">
+        <details><summary><span class="q">ARCH 01</span>Justify single-org vs. multi-org for a global enterprise.</summary><div class="ans"><p>Single-org maximizes a unified customer view but concentrates skew, limits, storage cost, residency complexity, and release risk. Multi-org isolates these but fragments data and needs integration. Decide by modeling data gravity, projected skew/volume, regional needs, and team autonomy.</p></div></details>
+        <details><summary><span class="q">ARCH 02</span>Design an LDV-safe data model for 200M activity records/year.</summary><div class="ans"><p>Capture activities into a high-volume store (Big Objects) or off-platform, keep a small operational window on standard objects, index driving fields, avoid skew, and process via async deltas. Plan archiving/purge from day one.</p></div></details>
+        <details><summary><span class="q">ARCH 03</span>How do you absorb spiky integration load without harming the instance?</summary><div class="ans"><p>Buffer with Platform Events / queueable async, stage bulk separately from real-time, and use Bulk/Composite APIs — never hold long synchronous transactions under load.</p></div></details>
+        <details><summary><span class="q">ARCH 04</span>What's your stance on using Salesforce as the system of record for everything?</summary><div class="ans"><p>Use it as the system of engagement and record for operational CRM data; offload high-volume transactional/analytical workloads to fit-for-purpose systems and integrate. Don't force the shared, governed model to do what it's structurally poor at.</p></div></details>
+        <details><summary><span class="q">ARCH 05</span>How does the 3×/year release cadence shape your delivery process?</summary><div class="ans"><p>Build continuous pre-release testing, a metadata-aware CI/CD pipeline with sandbox refresh strategy, and change management — because you don't control upgrade timing on shared infrastructure.</p></div></details>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 18 ===== -->
+    <section class="phase" id="p18">
+      <div class="phase-head"><span class="phase-num">P18</span>
+        <div><h2>Progressive Hands-On Exercises</h2><div class="sub">Do these in a Developer/Scratch org. Each one makes the architecture tangible.</div></div>
+      </div>
+
+      <h4>Level 1 — Observe isolation</h4>
+      <ol>
+        <li>Run <code class="inline">[SELECT Id, Name FROM Account]</code> in the Developer Console and note you only get this org's data. Find your OrgID under Setup → Company Information and confirm it's the boundary.</li>
+        <li>Create a custom object <code class="inline">Invoice__c</code> with three fields. Realize you just created <em>metadata</em>, not a table — there's no DDL you wrote.</li>
+      </ol>
+
+      <h4>Level 2 — Feel a governor limit</h4>
+      <ol>
+        <li>Write anonymous Apex with a SOQL query inside a loop over 200 iterations and watch it throw <code class="inline">Too many SOQL queries: 101</code>.</li>
+        <li>Rewrite it with a single bulk query using <code class="inline">IN :ids</code>. Same result, zero limit pressure. You've just lived the core lesson.</li>
+      </ol>
+
+      <h4>Level 3 — Selectivity in action</h4>
+      <ol>
+        <li>Load (or generate) a large number of records into a custom object. Use the <strong>Query Plan tool</strong> to compare a filter on an indexed field vs. a non-indexed field. Read the cost/cardinality difference.</li>
+        <li>Mark a field as External Id, re-run, and watch the plan switch to an index.</li>
+      </ol>
+
+      <h4>Level 4 — Async &amp; scale</h4>
+      <ol>
+        <li>Write a Batch Apex class using a <code class="inline">QueryLocator</code> to flag all records of your object. Run it and inspect the async job's separate limit usage per chunk in the logs.</li>
+        <li>Add a Platform Event published from a trigger and subscribe to it, observing the decoupling of heavy work from the save transaction.</li>
+      </ol>
+
+      <h4>Level 5 — Security modes</h4>
+      <ol>
+        <li>Create a class <code class="inline">without sharing</code> that returns records a low-privilege user shouldn't see; log in as that user and confirm the leak.</li>
+        <li>Switch to <code class="inline">with sharing</code> and <code class="inline">WITH USER_MODE</code>; confirm the same user now sees only permitted records/fields. You've now distinguished cross-tenant isolation (never leaked) from within-org security (you fixed).</li>
+      </ol>
+
+      <div class="call arch">
+        <div class="ct">✓ Goal of the ladder</div>
+        <p>By Level 5 you've physically experienced all four pillars: isolation, governed resources, selective storage, and the two-layer security model. That experiential memory is worth more than any diagram.</p>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 19 ===== -->
+    <section class="phase" id="p19">
+      <div class="phase-head"><span class="phase-num">P19</span>
+        <div><h2>Revision Notes / Cheat Sheet</h2><div class="sub">The whole lesson, compressed for the night before an interview.</div></div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <h4>Core definition</h4>
+          <p>One shared app + servers + database serving many isolated customers (tenants/orgs). Isolation by OrgID, injected into every query by the kernel. Customizations = metadata, not new tables.</p>
+        </div>
+        <div class="card">
+          <h4>The storage model</h4>
+          <p>UDD (metadata catalog) describes objects/fields. A few big generic data tables hold all tenants' values in flex columns. Pivot tables provide typed, indexable copies for selectivity/uniqueness/relationships.</p>
+        </div>
+        <div class="card">
+          <h4>Why limits exist</h4>
+          <p>Shared CPU/memory/DB → noisy-neighbor risk → per-transaction governor limits. Fixed for all; not negotiable. Async jobs get fresh limits per chunk.</p>
+        </div>
+        <div class="card">
+          <h4>Performance levers</h4>
+          <p>Bulkify · selective indexed filters · avoid skew · archive to Big Objects · skinny tables/divisions · async (Batch/Queueable/Events) · test at scale.</p>
+        </div>
+        <div class="card">
+          <h4>Two security layers</h4>
+          <p>Cross-tenant isolation = automatic &amp; unbreakable. Within-org CRUD/FLS/sharing = your job in Apex (system mode default → use <code>with sharing</code>/USER_MODE/stripInaccessible).</p>
+        </div>
+        <div class="card">
+          <h4>Infra terms</h4>
+          <p>Instance/POD = cluster hosting many orgs. Hyperforce = that stack on public cloud + data residency. Releases = 3×/year for all tenants → test pre-release.</p>
+        </div>
+        <div class="card">
+          <h4>Skew (memorize)</h4>
+          <p>Ownership (one owner, many records) · Lookup (many children → one referenced record) · Account/parent-child. All cause lock/sharing recalculation pain.</p>
+        </div>
+        <div class="card">
+          <h4>When NOT to use SF</h4>
+          <p>Heavy OLTP, big compute, sub-ms latency, massive analytics. Keep SF operational; offload to fit-for-purpose systems; integrate.</p>
+        </div>
+      </div>
+
+      <div class="call why">
+        <div class="ct">◆ One-line memory hook</div>
+        <p><strong>"Shared building, private units."</strong> Shared app/DB/CPU (the building) + OrgID-isolated data &amp; metadata (your unit) + house rules (governor limits) + the management upgrades for everyone (3×/year). Every fact hangs off this.</p>
+      </div>
+
+      <div class="chips">
+        <span class="chip"><b>OrgID</b> isolates</span>
+        <span class="chip"><b>UDD</b> describes</span>
+        <span class="chip"><b>Flex cols</b> store</span>
+        <span class="chip"><b>Pivot tables</b> index</span>
+        <span class="chip"><b>Limits</b> protect</span>
+        <span class="chip"><b>Bulkify</b> scales</span>
+        <span class="chip"><b>Skew</b> hurts</span>
+        <span class="chip"><b>Async</b> smooths</span>
+        <span class="chip"><b>Hyperforce</b> = cloud+residency</span>
+      </div>
+    </section>
+
+    <!-- ===== PHASE 20 ===== -->
+    <section class="phase" id="p20">
+      <div class="phase-head"><span class="phase-num">P20</span>
+        <div><h2>Connections to Other Topics</h2><div class="sub">How this lesson wires into the rest of the Architect Track.</div></div>
+      </div>
+      <div class="tbl"><table>
+        <thead><tr><th>Topic</th><th>The connection</th></tr></thead>
+        <tbody>
+          <tr><td><strong>← Lesson 01: What is Apex</strong></td><td>Apex is the custom code you're permitted to run inside this shared building. Multi-tenancy is the "why" behind Apex being Salesforce-only, governed, and compiled to metadata.</td></tr>
+          <tr><td><strong>→ Lesson 03: Governor Limits</strong></td><td>The direct, detailed consequence of this lesson. Now that you know <em>why</em> shared resources must be capped, Lesson 03 is the full catalog of limits and how to engineer within each one.</td></tr>
+          <tr><td><strong>→ Lesson 04: Apex Compilation</strong></td><td>"Compiled to metadata, per org" only makes sense once you understand the metadata-driven, multi-tenant model. Lesson 04 details what compilation and storage actually involve.</td></tr>
+          <tr><td><strong>→ Lesson 05: Execution Context</strong></td><td>Each transaction runs isolated with its own governed limit counters. Execution context is multi-tenancy expressed at the per-transaction level — statics, limits, and the lifecycle.</td></tr>
+          <tr><td><strong>SOQL &amp; the Query Optimizer</strong></td><td>Selectivity, indexes, and the Query Plan tool all stem from the generic shared storage explained here.</td></tr>
+          <tr><td><strong>Data modeling &amp; LDV</strong></td><td>Skew, Big Objects, skinny tables, and archiving are all multi-tenant survival skills for large orgs.</td></tr>
+          <tr><td><strong>Security model (CRUD/FLS/Sharing)</strong></td><td>The within-org layer that sits on top of automatic cross-tenant isolation.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ===== CAPSTONE ===== -->
+    <section class="phase" id="capstone">
+      <div class="phase-head"><span class="phase-num">★</span>
+        <div><h2>End-of-Topic Capstone</h2><div class="sub">Lock it in before advancing.</div></div>
+      </div>
+
+      <h4>1 · One-paragraph summary</h4>
+      <p>Multi-tenant architecture is Salesforce's foundational design: a single running application, server pool, and database serve thousands of customers at once, each isolated into an org by an OrgID that the kernel injects into every query. Customizations are stored as metadata (catalogued in the UDD) rather than new tables, with all tenants' values held in a few large generic data tables and made queryable by typed pivot/index tables. Because the infrastructure is shared, the platform must prevent any tenant from monopolizing it — which is the origin of governor limits, query selectivity rules, and the discipline of large-data-volume design. In return, customers get instant provisioning, automatic three-times-a-year upgrades, economies of scale, and a portable-metadata app ecosystem. The architect's entire job is to design <em>with</em> this shared, governed, metadata-driven model rather than against it.</p>
+
+      <h4>2 · The five things you must never forget</h4>
+      <ol>
+        <li>One shared app + DB + servers; isolation is logical (OrgID), not physical.</li>
+        <li>Customizations are metadata, not tables — hence flex columns, pivot tables, and no <code class="inline">SELECT *</code>.</li>
+        <li>Governor limits exist because resources are shared (noisy-neighbor protection).</li>
+        <li>Cross-tenant isolation is automatic; within-org security is your job in Apex.</li>
+        <li>You scale by design (selectivity, async, archiving, skew avoidance), never by adding hardware.</li>
+      </ol>
+
+      <h4>3 · Self-test (no peeking)</h4>
+      <p>Can you (a) explain multi-tenancy with the apartment analogy, (b) describe how data is physically stored and isolated, (c) connect it to governor limits, (d) distinguish the two security layers, and (e) name three LDV survival techniques? If yes, you're ready.</p>
+
+      <h4>4 · Mental model to carry forward</h4>
+      <p><strong>"Shared building, private units, house rules, building-wide upgrades."</strong> Re-derive any rule from this picture.</p>
+
+      <h4>5 · How this changes how you code</h4>
+      <p>You now bulkify reflexively, filter selectively, push heavy work async, and enforce security explicitly — not because a style guide says so, but because you understand the shared infrastructure those habits protect.</p>
+
+      <h4>6 · Architect-level takeaway</h4>
+      <p>Choosing Salesforce is choosing a set of trade-offs. Great architects know exactly what the platform is structurally great at (governed operational CRM with seamless upgrades) and what to offload (heavy compute/analytics/OLTP), and design integrations accordingly.</p>
+
+      <h4>7 · Common interview trap to avoid</h4>
+      <p>Don't conflate cross-tenant isolation (automatic) with within-org security (your responsibility). Stating that distinction crisply instantly signals real understanding.</p>
+
+      <h4>8 · One-sentence essence</h4>
+      <p><em>Multi-tenancy is the single decision — shared, governed, metadata-driven infrastructure — from which every Salesforce rule, limit, and benefit logically follows.</em></p>
+
+      <h4>9 · Related topics to learn next</h4>
+      <ol>
+        <li><strong>Governor Limits</strong> — the full catalog and how to engineer within every limit.</li>
+        <li><strong>Apex Compilation</strong> — what "compiled to metadata, per org" actually involves.</li>
+        <li><strong>Apex Execution Context</strong> — transactions, statics, and the limit lifecycle in depth.</li>
+        <li><strong>SOQL &amp; the Query Optimizer / LDV</strong> — selectivity, indexes, skew, and Big Objects.</li>
+      </ol>
+
+      <hr class="soft">
+      <p style="text-align:center;">When you're ready to continue, just say the words:</p>
+      <p style="text-align:center;"><span class="next-pill">type &nbsp;<b>"Next Topic"</b>&nbsp; → Governor Limits</span></p>
+    </section>
+
+  </main>
+</div>
+</div>
+
+<button class="totop" id="totop" aria-label="Back to top">↑</button>
+
+<footer class="footer">
+  <div class="wrap">
+    <span>APEX · ARCHITECT TRACK — Lesson 02: Multi-tenant Architecture</span>
+    <span>20 phases complete · say "Next Topic" to advance</span>
+  </div>
+</footer>
+
+<script>
+  var bar = document.getElementById('progress');
+  var toTop = document.getElementById('totop');
+  function onScroll(){
+    var h = document.documentElement;
+    var scrolled = h.scrollTop / (h.scrollHeight - h.clientHeight);
+    bar.style.width = (scrolled*100) + '%';
+    if (h.scrollTop > 600) toTop.classList.add('show'); else toTop.classList.remove('show');
+  }
+  document.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+  toTop.addEventListener('click', function(){ window.scrollTo({top:0,behavior:'smooth'}); });
+
+  var links = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+  var map = {};
+  links.forEach(function(l){ var id = l.getAttribute('href').slice(1); map[id]=l; });
+  var sections = Array.prototype.slice.call(document.querySelectorAll('.phase'));
+  if ('IntersectionObserver' in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if (e.isIntersecting){
+          links.forEach(function(l){ l.classList.remove('active'); });
+          var active = map[e.target.id];
+          if (active) active.classList.add('active');
+        }
+      });
+    }, {rootMargin:'-20% 0px -70% 0px', threshold:0});
+    sections.forEach(function(s){ io.observe(s); });
+  }
+</script>
+</body>
+</html>
